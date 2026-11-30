@@ -1,0 +1,316 @@
+using System;
+using System.Collections.Generic;
+using OneSecondDelivery.Core;
+using OneSecondDelivery.Interaction;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace OneSecondDelivery.Map
+{
+    /// <summary>
+    /// 주문 상자가 물리적으로 쌓이고 병목 경고와 말풍선 태그를 표시하는 동네 가게 노드.
+    /// </summary>
+    public sealed class ShopNode : DeliveryNode
+    {
+        private readonly List<ParcelBox> _visualStack = new List<ParcelBox>();
+
+        private GameConfig _config;
+        private ObjectPool<ParcelBox> _boxPool;
+        private Vector3 _stackOrigin;
+        private float _spawnTimer;
+
+        private Transform _warningRing;
+        private MeshRenderer _warningRingRenderer;
+        private Transform _sweepRing;
+        private MeshRenderer _sweepRingRenderer;
+        private float _sweepAnimTimer;
+
+        private Text _badgeCountText;
+
+        public int QueuedCount { get; private set; }
+        public bool HasWaitingParcels => QueuedCount > 0;
+        public Vector3 StackCenter => _stackOrigin + new Vector3(0.42f, 0.2f, 0.25f);
+
+        public void Initialize(
+            int nodeId,
+            string shopName,
+            Vector3 buildingCenter,
+            Vector3 roadAnchor,
+            Vector3 stackOrigin,
+            GameConfig config,
+            ObjectPool<ParcelBox> boxPool)
+        {
+            NodeId = nodeId;
+            DisplayName = shopName;
+            VisualCenter = buildingCenter;
+            RoadAnchorPosition = roadAnchor;
+            _stackOrigin = stackOrigin;
+            _config = config;
+            _boxPool = boxPool;
+
+            CreateFloatingLabel(buildingCenter, shopName);
+            CreateFeedbackRings(roadAnchor);
+
+            ResetQueue();
+        }
+
+        public void ResetQueue()
+        {
+            for (int i = 0; i < _visualStack.Count; i++)
+            {
+                if (_visualStack[i] != null && _boxPool != null)
+                {
+                    _boxPool.Release(_visualStack[i]);
+                }
+            }
+            _visualStack.Clear();
+            QueuedCount = 0;
+            _spawnTimer = UnityEngine.Random.Range(0.2f, 0.7f);
+            EnqueueParcel(2);
+        }
+
+        private void Update()
+        {
+            if (_config == null || GameManager.Instance == null)
+            {
+                return;
+            }
+
+            float spawnRateMult = (float)GameManager.Instance.OrderSpawnMultiplier;
+            if (FeverAndRushManager.Instance != null)
+            {
+                spawnRateMult *= FeverAndRushManager.Instance.CurrentOrderSpawnMultiplier;
+            }
+
+            _spawnTimer += Time.deltaTime * spawnRateMult;
+            if (_spawnTimer >= _config.parcelSpawnInterval)
+            {
+                _spawnTimer -= _config.parcelSpawnInterval * UnityEngine.Random.Range(0.86f, 1.14f);
+                EnqueueParcel(1);
+            }
+
+            UpdateWarningRing();
+            UpdateSweepRing();
+        }
+
+        public void EnqueueParcel(int count = 1)
+        {
+            if (_config == null || _boxPool == null) return;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (QueuedCount >= _config.maxLogicalQueuePerShop)
+                {
+                    break;
+                }
+
+                QueuedCount++;
+                if (_visualStack.Count < _config.maxVisualStackPerShop)
+                {
+                    int slotIndex = _visualStack.Count;
+                    Vector3 pos = GetStackSlotWorldPosition(slotIndex);
+                    ParcelBox box = _boxPool.Get();
+                    box.SetPool(_boxPool);
+                    box.PlaceInStack(pos, ((slotIndex * 37) % 16) - 8f);
+                    _visualStack.Add(box);
+                }
+            }
+
+            RefreshBadgeCount();
+        }
+
+        public bool TryPopParcel(Transform receiver, Vector3 localOffset, Action onArrived)
+        {
+            if (QueuedCount <= 0 || _boxPool == null)
+            {
+                return false;
+            }
+
+            QueuedCount--;
+            RefreshBadgeCount();
+
+            ParcelBox flyingBox;
+            if (QueuedCount >= _visualStack.Count)
+            {
+                flyingBox = _boxPool.Get();
+                flyingBox.SetPool(_boxPool);
+                flyingBox.transform.position = GetStackSlotWorldPosition(Mathf.Max(0, _visualStack.Count - 1));
+                flyingBox.transform.localScale = Vector3.one;
+            }
+            else
+            {
+                int lastIdx = _visualStack.Count - 1;
+                flyingBox = _visualStack[lastIdx];
+                _visualStack.RemoveAt(lastIdx);
+            }
+
+            flyingBox.FlyToTarget(receiver, localOffset, _config.loadDurationPerBox, onArrived);
+            return true;
+        }
+
+        public void NotifySweepEffect()
+        {
+            _sweepAnimTimer = 0.36f;
+            if (_sweepRing != null)
+            {
+                _sweepRing.gameObject.SetActive(true);
+                _sweepRing.localScale = Vector3.one * 1.4f;
+            }
+        }
+
+        private Vector3 GetStackSlotWorldPosition(int slotIndex)
+        {
+            const int cols = 3;
+            const int rows = 2;
+            const int perLayer = cols * rows;
+
+            int layer = slotIndex / perLayer;
+            int inLayer = slotIndex % perLayer;
+            int col = inLayer % cols;
+            int row = inLayer / cols;
+
+            return _stackOrigin + new Vector3(col * 0.42f, 0.15f + layer * 0.30f, row * 0.42f);
+        }
+
+        private void RefreshBadgeCount()
+        {
+            if (_badgeCountText == null) return;
+            _badgeCountText.text = QueuedCount > 0 ? $"대기 {QueuedCount}" : "원활";
+            _badgeCountText.color = QueuedCount >= _config.bottleneckWarningThreshold
+                ? new Color(1f, 0.52f, 0.52f, 1f)
+                : new Color(0.55f, 0.94f, 0.89f, 1f);
+        }
+
+        private void UpdateWarningRing()
+        {
+            if (_warningRing == null || _warningRingRenderer == null) return;
+
+            bool showWarning = QueuedCount >= _config.bottleneckWarningThreshold;
+            if (_warningRing.gameObject.activeSelf != showWarning)
+            {
+                _warningRing.gameObject.SetActive(showWarning);
+            }
+
+            if (!showWarning) return;
+
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 6.5f);
+            float scale = Mathf.Lerp(2.3f, 3.2f, pulse);
+            _warningRing.localScale = new Vector3(scale, scale, 1f);
+
+            Color c = _config.warningRedColor;
+            c.a = Mathf.Lerp(0.35f, 0.85f, pulse);
+            _warningRingRenderer.material.color = c;
+        }
+
+        private void UpdateSweepRing()
+        {
+            if (_sweepRing == null || _sweepRingRenderer == null || _sweepAnimTimer <= 0f) return;
+
+            _sweepAnimTimer -= Time.deltaTime;
+            float t = 1f - Mathf.Clamp01(_sweepAnimTimer / 0.36f);
+            float scale = Mathf.Lerp(1.6f, 5.4f, t);
+            _sweepRing.localScale = new Vector3(scale, scale, 1f);
+
+            Color c = _config.mintPrimaryColor;
+            c.a = Mathf.Lerp(0.92f, 0f, t);
+            _sweepRingRenderer.material.color = c;
+
+            if (_sweepAnimTimer <= 0f)
+            {
+                _sweepRing.gameObject.SetActive(false);
+            }
+        }
+
+        private void CreateFloatingLabel(Vector3 buildingCenter, string shopName)
+        {
+            var canvasGo = new GameObject($"ShopLabel_{shopName}");
+            canvasGo.transform.SetParent(transform, false);
+            canvasGo.transform.position = buildingCenter + new Vector3(0f, 3.4f, 0f);
+            canvasGo.transform.rotation = Quaternion.Euler(56f, 0f, 0f);
+            canvasGo.transform.localScale = Vector3.one * 0.022f;
+
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 10;
+            canvas.GetComponent<RectTransform>().sizeDelta = new Vector2(180f, 76f);
+
+            Sprite rounded = ProceduralVisuals.CreateRoundedSprite(96, 64, 24);
+
+            var tailGo = new GameObject("Tail");
+            tailGo.transform.SetParent(canvasGo.transform, false);
+            var tailImage = tailGo.AddComponent<Image>();
+            tailImage.color = _config.shopTagBgColor;
+            var tailRect = tailGo.GetComponent<RectTransform>();
+            tailRect.sizeDelta = new Vector2(20f, 20f);
+            tailRect.anchoredPosition = new Vector2(0f, -26f);
+            tailRect.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+            var pillGo = new GameObject("Pill");
+            pillGo.transform.SetParent(canvasGo.transform, false);
+            var pillImage = pillGo.AddComponent<Image>();
+            pillImage.sprite = rounded;
+            pillImage.type = Image.Type.Sliced;
+            pillImage.color = _config.shopTagBgColor;
+            var pillRect = pillGo.GetComponent<RectTransform>();
+            pillRect.sizeDelta = new Vector2(174f, 64f);
+            pillRect.anchoredPosition = new Vector2(0f, 4f);
+
+            var nameGo = new GameObject("ShopName");
+            nameGo.transform.SetParent(pillGo.transform, false);
+            var nameText = nameGo.AddComponent<Text>();
+            nameText.font = ProceduralVisuals.GetUIFont(23);
+            nameText.fontSize = 23;
+            nameText.fontStyle = FontStyle.Bold;
+            nameText.alignment = TextAnchor.MiddleCenter;
+            nameText.color = Color.white;
+            nameText.text = shopName;
+            nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var nameRect = nameGo.GetComponent<RectTransform>();
+            nameRect.anchorMin = new Vector2(0f, 0.36f);
+            nameRect.anchorMax = new Vector2(1f, 0.96f);
+            nameRect.offsetMin = Vector2.zero;
+            nameRect.offsetMax = Vector2.zero;
+
+            var countGo = new GameObject("QueueCount");
+            countGo.transform.SetParent(pillGo.transform, false);
+            _badgeCountText = countGo.AddComponent<Text>();
+            _badgeCountText.font = ProceduralVisuals.GetUIFont(16);
+            _badgeCountText.fontSize = 16;
+            _badgeCountText.fontStyle = FontStyle.Bold;
+            _badgeCountText.alignment = TextAnchor.MiddleCenter;
+            _badgeCountText.color = _config.mintPrimaryColor;
+            var countRect = countGo.GetComponent<RectTransform>();
+            countRect.anchorMin = new Vector2(0f, 0.04f);
+            countRect.anchorMax = new Vector2(1f, 0.44f);
+            countRect.offsetMin = Vector2.zero;
+            countRect.offsetMax = Vector2.zero;
+        }
+
+        private void CreateFeedbackRings(Vector3 roadAnchor)
+        {
+            Texture2D ringTex = ProceduralVisuals.CreateSoftRingTexture(128, 0.72f, 0.94f, 0.16f);
+
+            var warnGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            warnGo.name = "WarningRing";
+            warnGo.transform.SetParent(transform, false);
+            warnGo.transform.position = new Vector3(_stackOrigin.x + 0.42f, 0.04f, _stackOrigin.z + 0.22f);
+            warnGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            Destroy(warnGo.GetComponent<Collider>());
+            _warningRingRenderer = warnGo.GetComponent<MeshRenderer>();
+            _warningRingRenderer.material = new Material(ProceduralVisuals.CreateSpriteMaterial(_config.warningRedColor, ringTex));
+            _warningRing = warnGo.transform;
+            warnGo.SetActive(false);
+
+            var sweepGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            sweepGo.name = "SweepRing";
+            sweepGo.transform.SetParent(transform, false);
+            sweepGo.transform.position = new Vector3(roadAnchor.x, 0.045f, roadAnchor.z);
+            sweepGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            Destroy(sweepGo.GetComponent<Collider>());
+            _sweepRingRenderer = sweepGo.GetComponent<MeshRenderer>();
+            _sweepRingRenderer.material = new Material(ProceduralVisuals.CreateSpriteMaterial(_config.mintPrimaryColor, ringTex));
+            _sweepRing = sweepGo.transform;
+            sweepGo.SetActive(false);
+        }
+    }
+}

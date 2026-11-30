@@ -1,0 +1,207 @@
+using OneSecondDelivery.Core;
+using OneSecondDelivery.Courier;
+using OneSecondDelivery.Feedback;
+using OneSecondDelivery.Interaction;
+using OneSecondDelivery.Map;
+using OneSecondDelivery.UI;
+using OneSecondDelivery.Visuals;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace OneSecondDelivery.Bootstrap
+{
+    /// <summary>
+    /// 1-Second Delivery 전체 게임의 모든 매니저(경제, 4단계 월드맵, 운송 네트워크, VFX, 오디오, 피버, VIP, UI)를 의존성 순서대로 초기화한다.
+    /// </summary>
+    public sealed class GameBootstrapper : MonoBehaviour
+    {
+        [SerializeField] private GameConfig gameConfig;
+
+        private bool _initialized;
+
+        private void Start()
+        {
+            InitializeAll();
+        }
+
+        public void InitializeAll()
+        {
+            if (_initialized) return;
+            _initialized = true;
+
+            GameConfig config = ResolveConfig();
+            Camera mainCam = EnsureCamera(config);
+            Light dirLight = EnsureLighting();
+            Volume globalVolume = EnsureGlobalVolume();
+
+            var gm = GetOrCreateChildComponent<GameManager>("GameManager");
+            gm.Initialize(config);
+
+            var audio = GetOrCreateChildComponent<ProceduralAudioManager>("AudioManager");
+            audio.Initialize();
+
+            var vfx = GetOrCreateChildComponent<VfxParticleManager>("VfxParticleManager");
+            vfx.Initialize();
+
+            var cameraRig = GetOrCreateChildComponent<CameraRigController>("CameraRig");
+            cameraRig.Initialize(mainCam, config, Vector3.zero);
+
+            var floatingText = GetOrCreateChildComponent<FloatingTextManager>("FloatingTextManager");
+            floatingText.Initialize(config, mainCam);
+
+            var worldMap = GetOrCreateChildComponent<WorldPhaseMapController>("WorldPhaseMap");
+            worldMap.GenerateAllPhases(config);
+
+            var courierManager = GetOrCreateChildComponent<CourierManager>("CourierManager");
+            courierManager.Initialize(config, worldMap.NeighborhoodMap);
+
+            var routeNetwork = GetOrCreateChildComponent<RouteNetworkController>("RouteNetwork");
+            routeNetwork.Initialize(config, worldMap, mainCam);
+
+            var goldenVip = GetOrCreateChildComponent<GoldenOrderManager>("GoldenOrderManager");
+            goldenVip.Initialize(config, worldMap, mainCam);
+
+            var feverRush = GetOrCreateChildComponent<FeverAndRushManager>("FeverAndRushManager");
+            feverRush.Initialize(config, mainCam, dirLight, globalVolume);
+
+            var cursorAura = GetOrCreateChildComponent<CursorAuraController>("CursorAura");
+            cursorAura.Initialize(config, worldMap, courierManager, routeNetwork, mainCam);
+
+            var hud = GetOrCreateChildComponent<GameHudController>("GameHUD");
+            hud.Initialize(config);
+
+            var skillTree = GetOrCreateChildComponent<SkillTreeUIController>("SkillTreeUI");
+            skillTree.Initialize(config);
+
+            var titleAndEnding = GetOrCreateChildComponent<TitleAndEndingUIController>("TitleAndEndingUI");
+            titleAndEnding.Initialize(config);
+        }
+
+        private GameConfig ResolveConfig()
+        {
+            if (gameConfig != null) return gameConfig;
+
+            GameConfig loaded = Resources.Load<GameConfig>("DefaultGameConfig");
+            if (loaded != null)
+            {
+                gameConfig = loaded;
+                return gameConfig;
+            }
+
+            gameConfig = GameConfig.CreateRuntimeDefault();
+            return gameConfig;
+        }
+
+        private static Camera EnsureCamera(GameConfig config)
+        {
+            Camera cam = Camera.main;
+            if (cam == null) cam = FindAnyObjectByType<Camera>();
+
+            if (cam == null)
+            {
+                var camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                cam = camGo.AddComponent<Camera>();
+                camGo.AddComponent<AudioListener>();
+            }
+
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = config.groundColor;
+            cam.fieldOfView = config.cameraFov;
+            cam.nearClipPlane = 0.5f;
+            cam.farClipPlane = config.cameraFarClip;
+
+            var urpCam = cam.GetComponent<UniversalAdditionalCameraData>();
+            if (urpCam == null) urpCam = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+            urpCam.renderPostProcessing = true;
+
+            return cam;
+        }
+
+        private static Light EnsureLighting()
+        {
+            Light dirLight = null;
+#if UNITY_6000_3_OR_NEWER
+            Light[] lights = FindObjectsByType<Light>();
+#else
+            Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+#endif
+            for (int i = 0; i < lights.Length; i++)
+            {
+                if (lights[i].type == LightType.Directional)
+                {
+                    dirLight = lights[i];
+                    break;
+                }
+            }
+
+            if (dirLight == null)
+            {
+                var lightGo = new GameObject("Directional Light");
+                dirLight = lightGo.AddComponent<Light>();
+                dirLight.type = LightType.Directional;
+            }
+
+            dirLight.transform.rotation = Quaternion.Euler(52f, -32f, 0f);
+            dirLight.color = new Color(1f, 0.99f, 0.97f, 1f);
+            dirLight.intensity = 1.25f;
+            dirLight.shadows = LightShadows.Soft;
+            dirLight.shadowStrength = 0.42f;
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.95f, 0.97f, 0.99f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(0.86f, 0.89f, 0.93f, 1f);
+            RenderSettings.ambientGroundColor = new Color(0.72f, 0.76f, 0.82f, 1f);
+            return dirLight;
+        }
+
+        private Volume EnsureGlobalVolume()
+        {
+            Volume existing = FindAnyObjectByType<Volume>();
+            if (existing == null)
+            {
+                var volGo = new GameObject("Global Volume");
+                volGo.transform.SetParent(transform, false);
+                existing = volGo.AddComponent<Volume>();
+            }
+
+            existing.isGlobal = true;
+            existing.priority = 1f;
+
+            // 런타임 사본 프로필을 생성해 디스크 에셋을 오염시키지 않고 Bloom/Vignette를 동적 제어
+            VolumeProfile runtimeProfile = existing.sharedProfile != null
+                ? Instantiate(existing.sharedProfile)
+                : ScriptableObject.CreateInstance<VolumeProfile>();
+
+            if (!runtimeProfile.TryGet(out Bloom bloom))
+            {
+                bloom = runtimeProfile.Add<Bloom>(true);
+            }
+            bloom.active = true;
+            bloom.threshold.Override(0.95f);
+            bloom.intensity.Override(0.30f);
+            bloom.scatter.Override(0.62f);
+
+            if (!runtimeProfile.TryGet(out Vignette vignette))
+            {
+                vignette = runtimeProfile.Add<Vignette>(true);
+            }
+            vignette.active = true;
+            vignette.intensity.Override(0.14f);
+
+            existing.profile = runtimeProfile;
+            return existing;
+        }
+
+        private T GetOrCreateChildComponent<T>(string childName) where T : Component
+        {
+            T existing = GetComponentInChildren<T>();
+            if (existing != null) return existing;
+
+            var go = new GameObject(childName);
+            go.transform.SetParent(transform, false);
+            return go.AddComponent<T>();
+        }
+    }
+}

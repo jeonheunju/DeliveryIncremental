@@ -1,0 +1,121 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 259a96e579120e74ebdea40a2018121e, type: 3}
+  m_Name: DefaultGameConfig
+  m_EditorClassIdentifier: Assembly-CSharp::OneSecondDelivery.Core.GameConfig
+  groundColor: {r: 0.89411765, g: 0.9137255, b: 0.9372549, a: 1}
+  roadColor: {r: 1, g: 1, b: 1, a: 1}
+  roadMarkingColor: {r: 0.8156863, g: 0.8509804, b: 0.8862745, a: 1}
+  parkColor: {r: 0.8352941, g: 0.93333334, b: 0.8235294, a: 1}
+  waterColor: {r: 0.65882355, g: 0.84705883, b: 0.9607843, a: 1}
+  shallowWaterColor: {r: 0.84705883, g: 0.93333334, b: 0.9882353, a: 1}
+  mountainColor: {r: 0.8117647, g: 0.84705883, b: 0.8901961, a: 1}
+  continentColor: {r: 0.96862745, g: 0.9764706, b: 0.9882353, a: 1}
+  buildingColors:
+  - {r: 0.9647059, g: 0.972549, b: 0.98039216, a: 1}
+  - {r: 0.9372549, g: 0.9490196, b: 0.9647059, a: 1}
+  - {r: 0.90588236, g: 0.9254902, b: 0.9490196, a: 1}
+  - {r: 0.8745098, g: 0.8980392, b: 0.9254902, a: 1}
+  darkGroundColor: {r: 0.050980393, g: 0.07450981, b: 0.12941177, a: 1}
+  darkRoadColor: {r: 0.101960786, g: 0.14117648, b: 0.21960784, a: 1}
+  darkRoadMarkingColor: {r: 0.16862746, g: 0.23921569, b: 0.36862746, a: 1}
+  darkParkColor: {r: 0.06666667, g: 0.16470589, b: 0.16470589, a: 1}
+  darkWaterColor: {r: 0.02745098, g: 0.07450981, b: 0.14901961, a: 1}
+  darkMountainColor: {r: 0.08235294, g: 0.1254902, b: 0.20784314, a: 1}
+  darkContinentColor: {r: 0.11372549, g: 0.18039216, b: 0.29411766, a: 1}
+  darkBuildingColors:
+  - {r: 0.1254902, g: 0.19215687, b: 0.30588236, a: 1}
+  - {r: 0.14901961, g: 0.21960784, b: 0.34509805, a: 1}
+  - {r: 0.17254902, g: 0.2509804, b: 0.38431373, a: 1}
+  - {r: 0.19607843, g: 0.28235295, b: 0.43137255, a: 1}
+  uiGlassDark: {r: 0.08, g: 0.1, b: 0.15, a: 0.92}
+  uiGlassCard: {r: 0.13, g: 0.16, b: 0.22, a: 0.94}
+  uiBorderLight: {r: 1, g: 1, b: 1, a: 0.16}
+  uiShadowColor: {r: 0.02, g: 0.04, b: 0.08, a: 0.42}
+  uiTextSecondary: {r: 0.72156864, g: 0.76862746, b: 0.83137256, a: 1}
+  mintPrimaryColor: {r: 0.16470589, g: 0.75686276, b: 0.7372549, a: 1}
+  phase2OrangeColor: {r: 1, g: 0.47843137, b: 0.18431373, a: 1}
+  phase3RedColor: {r: 0.9098039, g: 0.27058825, b: 0.27058825, a: 1}
+  phase4BlueColor: {r: 0.18431373, g: 0.5019608, b: 0.92941177, a: 1}
+  phase4PurpleColor: {r: 0.60784316, g: 0.31764707, b: 0.8784314, a: 1}
+  phase4GoldColor: {r: 1, g: 0.72156864, b: 0, a: 1}
+  routeLineColor: {r: 0.29803923, g: 0.8784314, b: 0.7019608, a: 1}
+  boostedRouteLineColor: {r: 0.42352942, g: 0.96862745, b: 1, a: 1}
+  destinationDotColor: {r: 1, g: 0.78431374, b: 0.34117648, a: 1}
+  shopTagBgColor: {r: 0.17254902, g: 0.19215687, b: 0.22745098, a: 1}
+  hubBlueDotColor: {r: 0.23137255, g: 0.50980395, b: 0.9647059, a: 1}
+  parcelBoxColor: {r: 0.78431374, g: 0.60784316, b: 0.43137255, a: 1}
+  parcelTapeColor: {r: 0.9098039, g: 0.827451, b: 0.7254902, a: 1}
+  warningRedColor: {r: 1, g: 0.3019608, b: 0.30980393, a: 1}
+  charcoalColor: {r: 0.17254902, g: 0.19215687, b: 0.22745098, a: 1}
+  mapSeed: 42
+  gridCols: 7
+  gridRows: 5
+  cellWidth: 8.5
+  cellDepth: 8
+  mainAvenueWidth: 2.8
+  alleyWidth: 1.45
+  minBuildingHeight: 0.65
+  maxBuildingHeight: 2.6
+  shopNames:
+  - "\uBC14\uC0AD\uCE58\uD0A8"
+  - "\uD654\uB355\uD53C\uC790"
+  - "\uB2EC\uCF64\uCE74\uD398"
+  - "\uBC88\uAC1C\uB9C8\uD2B8"
+  cameraFov: 30
+  cameraTiltX: 60
+  cameraFarClip: 4500
+  zoomStep: 0.14
+  phaseDistances:
+  - 54
+  - 138
+  - 365
+  - 1080
+  phaseScaleFactors:
+  - 1
+  - 2.8
+  - 7.4
+  - 16.5
+  walkSpeed: 3.8
+  bicycleSpeed: 8.8
+  baseCarryCapacity: 1
+  baseDeliveryReward: 22
+  parcelSpawnInterval: 1.9
+  maxLogicalQueuePerShop: 80
+  maxVisualStackPerShop: 24
+  bottleneckWarningThreshold: 6
+  loadDurationPerBox: 0.13
+  comboDuration: 3.4
+  startingMoney: 0
+  phase2BaseReward: 55
+  phase3BaseReward: 680
+  phase4BaseReward: 15000
+  rocketBaseReward: 450000
+  fastDemoMultiplier: 3
+  baseAuraRadius: 4.8
+  auraRadiusPerLevel: 1.15
+  baseAuraSpeedMultiplier: 2.7
+  auraSpeedMultPerLevel: 0.45
+  baseAuraRevenueMultiplier: 1.45
+  auraRevenueMultPerLevel: 0.22
+  auraSweepCooldown: 0.15
+  sweepTransferRange: 17
+  rushIntervalSeconds: 45
+  rushDurationSeconds: 15
+  rushSpawnMultiplier: 3
+  rushRevenueMultiplier: 1.5
+  feverDurationSeconds: 10
+  feverRevenueMultiplier: 2.2
+  feverSpeedMultiplier: 1.75
+  goldenSpawnInterval: 24
+  goldenOrderDuration: 10.5
+  goldenRewardMultiplier: 10

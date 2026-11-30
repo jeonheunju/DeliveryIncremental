@@ -1,0 +1,395 @@
+#if UNITY_EDITOR
+using System.IO;
+using OneSecondDelivery.Bootstrap;
+using OneSecondDelivery.Core;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace OneSecondDelivery.Editor
+{
+    public static class FullGameSceneSetupMenu
+    {
+        private const string ResourcesDir = "Assets/Resources";
+        private const string DefaultConfigPath = "Assets/Resources/DefaultGameConfig.asset";
+        private const string MainScenePath = "Assets/Scenes/SampleScene.unity";
+        private const string VolumeProfilePath = "Assets/Settings/SampleSceneProfile.asset";
+
+        [MenuItem("Tools/1-Second Delivery/Setup Full Game Scene", priority = 10)]
+        public static void SetupFullGameScene()
+        {
+            SetupFullGameSceneInternal(openMainScene: false);
+        }
+
+        [MenuItem("Tools/1-Second Delivery/Recreate Default GameConfig Asset", priority = 20)]
+        public static void RecreateDefaultGameConfigAsset()
+        {
+            CreateOrRefreshDefaultConfigAsset();
+        }
+
+        /// <summary>
+        /// Unity -batchmode -executeMethod 용 자동 씬 빌드 & 저장 엔트리포인트.
+        /// </summary>
+        public static void SetupFullGameSceneBatch()
+        {
+            SetupFullGameSceneInternal(openMainScene: true);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[1-Second Delivery] Full Game Scene setup completed successfully.");
+        }
+
+        /// <summary>
+        /// Unity -batchmode -executeMethod 용 씬/에셋 구성, 33개 스킬 DAG, 4단계 진행 및 세이브/로드 스모크 검증.
+        /// </summary>
+        public static void VerifyRuntimeSmokeBatch()
+        {
+            // 1. SkillDatabase 33개 노드 DAG & 순환 참조 무결성 검증
+            var skills = SkillDatabase.AllSkills;
+            if (skills.Count != 33)
+            {
+                throw new System.Exception($"Expected 33 skills, found {skills.Count}");
+            }
+
+            var seenIds = new System.Collections.Generic.HashSet<SkillId>();
+            for (int i = 0; i < skills.Count; i++)
+            {
+                SkillDefinition def = skills[i];
+                if (!seenIds.Add(def.Id))
+                {
+                    throw new System.Exception($"Duplicate skill ID: {def.Id}");
+                }
+                for (int p = 0; p < def.Prerequisites.Length; p++)
+                {
+                    SkillDefinition prereq = SkillDatabase.Get(def.Prerequisites[p]);
+                    if (prereq == null)
+                    {
+                        throw new System.Exception($"Missing prerequisite {def.Prerequisites[p]} on {def.Id}");
+                    }
+                    if ((int)prereq.RequiredPhase > (int)def.RequiredPhase)
+                    {
+                        throw new System.Exception($"Phase order violation: {prereq.Id} ({prereq.RequiredPhase}) -> {def.Id} ({def.RequiredPhase})");
+                    }
+                }
+            }
+
+            // 2. SampleScene.unity & DefaultGameConfig.asset 검증
+            EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+            GameBootstrapper boot = Object.FindAnyObjectByType<GameBootstrapper>();
+            if (boot == null)
+            {
+                throw new System.Exception("GameBootstrapper missing in SampleScene.unity");
+            }
+
+            Camera cam = Camera.main;
+            if (cam == null || cam.farClipPlane < 4000f)
+            {
+                throw new System.Exception($"Main Camera missing or farClipPlane too small: {cam?.farClipPlane}");
+            }
+
+            var urpCam = cam.GetComponent<UniversalAdditionalCameraData>();
+            if (urpCam == null || !urpCam.renderPostProcessing)
+            {
+                throw new System.Exception("Main Camera URP renderPostProcessing must be enabled.");
+            }
+
+            GameConfig cfg = Resources.Load<GameConfig>("DefaultGameConfig");
+            if (cfg == null || cfg.phaseDistances == null || cfg.phaseDistances.Length != 4)
+            {
+                throw new System.Exception("DefaultGameConfig.asset invalid or missing 4 phaseDistances.");
+            }
+
+            // 3. 아이콘 팩토리 20종 생성 검증
+            foreach (SkillIconKind iconKind in System.Enum.GetValues(typeof(SkillIconKind)))
+            {
+                Sprite sp = OneSecondDelivery.Visuals.ProceduralIconFactory.GetIcon(iconKind);
+                if (sp == null || sp.texture == null)
+                {
+                    throw new System.Exception($"ProceduralIconFactory failed for {iconKind}");
+                }
+            }
+
+            // 4. GameManager 온보딩 3단계 + 탈것 Lv.1->3 배율 + 4단계 진행 + 33개 스킬 + 세이브/로드 왕복 검증
+            var gmGo = new GameObject("SmokeTestGM");
+            var gm = gmGo.AddComponent<GameManager>();
+            gm.Initialize(cfg);
+            gm.SetTitleOpen(false);
+            gm.NotifyOnboardingBoost();
+            if (gm.OnboardingStep != 1) throw new System.Exception("Onboarding step 1 failed");
+            gm.NotifyOnboardingSweep();
+            if (gm.OnboardingStep != 2) throw new System.Exception("Onboarding step 2 failed");
+
+            gm.AddDirectMoney(1e12);
+
+            SkillId[] progression =
+            {
+                SkillId.UnlockBicycle,
+                SkillId.UnlockPhase2City,
+                SkillId.UnlockEBike,
+                SkillId.UnlockMotorcycle,
+                SkillId.UnlockTruck,
+                SkillId.UnlockPhase3National,
+                SkillId.UnlockTrailer,
+                SkillId.UnlockTrain,
+                SkillId.UnlockPhase4Global,
+                SkillId.UnlockShip,
+                SkillId.UnlockPlane,
+                SkillId.UnlockOrbitalRocket
+            };
+
+            for (int i = 0; i < progression.Length; i++)
+            {
+                if (!gm.TryPurchaseSkill(progression[i]))
+                {
+                    throw new System.Exception($"Failed to purchase progression skill: {progression[i]}");
+                }
+            }
+
+            if (gm.OnboardingStep != 3) throw new System.Exception("Onboarding step 3 completion failed");
+            if (gm.HighestUnlockedPhase != GamePhase.Global || !gm.IsEndingCompleted)
+            {
+                throw new System.Exception($"Progression failed: Phase={gm.HighestUnlockedPhase}, Ending={gm.IsEndingCompleted}");
+            }
+
+            // 탈것 Lv.1 -> Lv.3 배율 상승 검증 (트럭 예시)
+            float spd1 = gm.GetVehicleSpeedMultiplier(VehicleTier.Truck);
+            double rev1 = gm.GetVehicleRevenueMultiplier(VehicleTier.Truck);
+            gm.TryPurchaseSkill(SkillId.UnlockTruck);
+            gm.TryPurchaseSkill(SkillId.UnlockTruck);
+            float spd3 = gm.GetVehicleSpeedMultiplier(VehicleTier.Truck);
+            double rev3 = gm.GetVehicleRevenueMultiplier(VehicleTier.Truck);
+            if (spd3 <= spd1 || rev3 <= rev1)
+            {
+                throw new System.Exception($"Vehicle upgrade scaling failed: spd {spd1}->{spd3}, rev {rev1}->{rev3}");
+            }
+
+            // 나머지 모든 브랜치 스킬 1레벨 이상 해금 가능 여부 검증
+            for (int i = 0; i < skills.Count; i++)
+            {
+                if (gm.GetSkillLevel(skills[i].Id) == 0 && !gm.TryPurchaseSkill(skills[i].Id))
+                {
+                    throw new System.Exception($"Failed to purchase branch skill: {skills[i].Id}");
+                }
+            }
+
+            gm.SaveCurrentGame(false);
+            if (!SaveLoadManager.HasSaveFile())
+            {
+                throw new System.Exception("SaveLoadManager failed to write save file.");
+            }
+            if (!gm.LoadSavedGame() || gm.HighestUnlockedPhase != GamePhase.Global || gm.GetSkillLevel(SkillId.UnlockOrbitalRocket) == 0)
+            {
+                throw new System.Exception("SaveLoadManager failed to restore Global phase & OrbitalRocket state.");
+            }
+
+            SaveLoadManager.DeleteSave();
+            Object.DestroyImmediate(gmGo);
+
+            Debug.Log("[1-Second Delivery] Smoke Verification PASSED: 33 skills DAG, SampleScene/URP, 4-Phase progression, and Save/Load verified.");
+        }
+
+        private static void SetupFullGameSceneInternal(bool openMainScene)
+        {
+            if (openMainScene && File.Exists(MainScenePath))
+            {
+                EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+            }
+
+            GameConfig config = CreateOrRefreshDefaultConfigAsset();
+            EnsureProceduralShaderTemplates();
+
+            Camera cam = Camera.main;
+            if (cam == null) cam = Object.FindAnyObjectByType<Camera>();
+            if (cam == null)
+            {
+                var camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                cam = camGo.AddComponent<Camera>();
+                camGo.AddComponent<AudioListener>();
+            }
+
+            Quaternion rot = Quaternion.Euler(config.cameraTiltX, 0f, 0f);
+            Vector3 forward = rot * Vector3.forward;
+            cam.orthographic = false;
+            cam.fieldOfView = config.cameraFov;
+            cam.nearClipPlane = 0.5f;
+            cam.farClipPlane = config.cameraFarClip;
+            cam.backgroundColor = config.groundColor;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.transform.rotation = rot;
+            cam.transform.position = -forward * config.GetPhaseDistance(GamePhase.Neighborhood);
+
+            var urpCam = cam.GetComponent<UniversalAdditionalCameraData>();
+            if (urpCam == null) urpCam = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+            urpCam.renderPostProcessing = true;
+
+            Light dirLight = null;
+#if UNITY_6000_3_OR_NEWER
+            Light[] lights = Object.FindObjectsByType<Light>();
+#else
+            Light[] lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+#endif
+            for (int i = 0; i < lights.Length; i++)
+            {
+                if (lights[i].type == LightType.Directional)
+                {
+                    dirLight = lights[i];
+                    break;
+                }
+            }
+
+            if (dirLight == null)
+            {
+                var lightGo = new GameObject("Directional Light");
+                dirLight = lightGo.AddComponent<Light>();
+                dirLight.type = LightType.Directional;
+            }
+
+            dirLight.transform.rotation = Quaternion.Euler(52f, -32f, 0f);
+            dirLight.color = new Color(1f, 0.99f, 0.97f, 1f);
+            dirLight.intensity = 1.25f;
+            dirLight.shadows = LightShadows.Soft;
+            dirLight.shadowStrength = 0.42f;
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.95f, 0.97f, 0.99f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(0.86f, 0.89f, 0.93f, 1f);
+            RenderSettings.ambientGroundColor = new Color(0.72f, 0.76f, 0.82f, 1f);
+
+            Volume vol = Object.FindAnyObjectByType<Volume>();
+            if (vol == null)
+            {
+                var volGo = new GameObject("Global Volume");
+                vol = volGo.AddComponent<Volume>();
+            }
+            vol.isGlobal = true;
+            VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfilePath);
+            if (profile != null)
+            {
+                vol.sharedProfile = profile;
+            }
+
+            // 기존 Week1MvpBootstrapper 정리 후 GameBootstrapper 배치
+            Week1MvpBootstrapper oldBoot = Object.FindAnyObjectByType<Week1MvpBootstrapper>();
+            if (oldBoot != null)
+            {
+                Object.DestroyImmediate(oldBoot.gameObject);
+            }
+
+            GameBootstrapper bootstrapper = Object.FindAnyObjectByType<GameBootstrapper>();
+            if (bootstrapper == null)
+            {
+                var bootGo = new GameObject("GameBootstrapper");
+                bootstrapper = bootGo.AddComponent<GameBootstrapper>();
+            }
+
+            SerializedObject so = new SerializedObject(bootstrapper);
+            so.FindProperty("gameConfig").objectReferenceValue = config;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            Selection.activeGameObject = bootstrapper.gameObject;
+            Scene activeScene = SceneManager.GetActiveScene();
+            EditorSceneManager.MarkSceneDirty(activeScene);
+            EditorSceneManager.SaveScene(activeScene);
+            Debug.Log("[1-Second Delivery] 전체 게임 씬 세팅이 완료되었습니다. Play 버튼을 눌러 시작하세요.");
+        }
+
+        private static GameConfig CreateOrRefreshDefaultConfigAsset()
+        {
+            if (!Directory.Exists(ResourcesDir))
+            {
+                Directory.CreateDirectory(ResourcesDir);
+                AssetDatabase.Refresh();
+            }
+
+            GameConfig fresh = ScriptableObject.CreateInstance<GameConfig>();
+            GameConfig existing = AssetDatabase.LoadAssetAtPath<GameConfig>(DefaultConfigPath);
+            if (existing != null)
+            {
+                fresh.name = existing.name;
+                EditorUtility.CopySerialized(fresh, existing);
+                Object.DestroyImmediate(fresh);
+                EditorUtility.SetDirty(existing);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+                return existing;
+            }
+
+            AssetDatabase.CreateAsset(fresh, DefaultConfigPath);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            return fresh;
+        }
+
+        private static void EnsureProceduralShaderTemplates()
+        {
+            if (!Directory.Exists(ResourcesDir))
+            {
+                Directory.CreateDirectory(ResourcesDir);
+                AssetDatabase.Refresh();
+            }
+
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            if (urpLit == null)
+            {
+                urpLit = GraphicsSettings.currentRenderPipeline != null && GraphicsSettings.currentRenderPipeline.defaultMaterial != null
+                    ? GraphicsSettings.currentRenderPipeline.defaultMaterial.shader
+                    : Shader.Find("Standard");
+            }
+            if (urpLit == null) return;
+
+            CreateOrUpdateTemplateMaterial("Assets/Resources/ProceduralLitTemplate.mat", urpLit, enableEmission: false);
+            CreateOrUpdateTemplateMaterial("Assets/Resources/ProceduralEmissiveTemplate.mat", urpLit, enableEmission: true);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+
+        private static void CreateOrUpdateTemplateMaterial(string assetPath, Shader shader, bool enableEmission)
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+            bool isNew = mat == null;
+            if (isNew)
+            {
+                mat = new Material(shader);
+            }
+            else if (mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+
+            mat.enableInstancing = true;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.1f);
+
+            if (enableEmission)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                if (mat.HasProperty("_EmissionColor"))
+                {
+                    mat.SetColor("_EmissionColor", new Color(0.2f, 0.2f, 0.2f, 1f));
+                }
+            }
+            else
+            {
+                mat.DisableKeyword("_EMISSION");
+                if (mat.HasProperty("_EmissionColor"))
+                {
+                    mat.SetColor("_EmissionColor", Color.black);
+                }
+            }
+
+            if (isNew)
+            {
+                AssetDatabase.CreateAsset(mat, assetPath);
+            }
+            else
+            {
+                EditorUtility.SetDirty(mat);
+            }
+        }
+    }
+}
+#endif
