@@ -219,6 +219,26 @@ namespace OneSecondDelivery.Courier
 
             UpdateBoostVisuals();
             UpdateRouteLine();
+            UpdateMotionBounce();
+        }
+
+        private void UpdateMotionBounce()
+        {
+            bool moving = _state == AgentState.MovingToShop || _state == AgentState.MovingToDestination;
+            Transform rig = (_isBicycle ? _bicycleRig?.Root : _walkRig?.Root)?.transform;
+            if (rig == null) return;
+            if (!moving)
+            {
+                rig.localPosition = Vector3.Lerp(rig.localPosition, Vector3.zero, Time.deltaTime * 12f);
+                rig.localRotation = Quaternion.Slerp(rig.localRotation, Quaternion.identity, Time.deltaTime * 12f);
+                return;
+            }
+            float freq = _boostGraceTimer > 0f ? 18f : 11f;
+            float amp = _isBicycle ? 0.035f : 0.07f;
+            float bob = Mathf.Abs(Mathf.Sin(Time.time * freq)) * amp;
+            float tilt = _boostGraceTimer > 0f ? 11f : 4f;
+            rig.localPosition = new Vector3(0f, bob, 0f);
+            rig.localRotation = Quaternion.Euler(tilt, 0f, Mathf.Sin(Time.time * freq * 0.5f) * 2.5f);
         }
 
         private void UpdateIdle()

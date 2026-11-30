@@ -187,8 +187,10 @@ namespace OneSecondDelivery.UI
                 bool canBuy = gm.CanPurchaseSkill(def.Id);
                 Color branchColor = GetBranchColor(def);
 
+                bool phaseOk = (int)gm.HighestUnlockedPhase >= (int)def.Phase;
+                string lockLabel = !phaseOk ? $"Phase {(int)def.Phase + 1} 필요" : "선행 필요";
                 view.LevelText.text = maxed ? "MAX" : $"{lvl}/{def.MaxLevel}";
-                view.CostText.text = maxed ? "완료" : (prereqOk ? NumberFormatter.FormatMoney(gm.GetSkillCost(def.Id)) : "잠김");
+                view.CostText.text = maxed ? "완료" : (prereqOk ? NumberFormatter.FormatMoney(gm.GetSkillCost(def.Id)) : lockLabel);
                 view.LevelFill.fillAmount = (float)lvl / def.MaxLevel;
                 view.LevelFill.color = branchColor;
                 view.Button.interactable = canBuy;

@@ -153,14 +153,14 @@ namespace OneSecondDelivery.Bootstrap
 
             dirLight.transform.rotation = Quaternion.Euler(52f, -32f, 0f);
             dirLight.color = new Color(1f, 0.98f, 0.95f, 1f);
-            dirLight.intensity = 0.96f;
+            dirLight.intensity = Application.platform == RuntimePlatform.WebGLPlayer ? 0.78f : 0.94f;
             dirLight.shadows = LightShadows.Soft;
-            dirLight.shadowStrength = 0.46f;
+            dirLight.shadowStrength = 0.56f;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.84f, 0.88f, 0.92f, 1f);
-            RenderSettings.ambientEquatorColor = new Color(0.75f, 0.79f, 0.84f, 1f);
-            RenderSettings.ambientGroundColor = new Color(0.62f, 0.66f, 0.72f, 1f);
+            RenderSettings.ambientSkyColor = new Color(0.74f, 0.79f, 0.85f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(0.65f, 0.70f, 0.76f, 1f);
+            RenderSettings.ambientGroundColor = new Color(0.52f, 0.56f, 0.62f, 1f);
             return dirLight;
         }
 
