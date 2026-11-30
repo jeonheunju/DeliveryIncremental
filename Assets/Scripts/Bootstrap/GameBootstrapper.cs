@@ -114,7 +114,12 @@ namespace OneSecondDelivery.Bootstrap
 
             var urpCam = cam.GetComponent<UniversalAdditionalCameraData>();
             if (urpCam == null) urpCam = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // WebGL 환경에서 Post-Processing으로 인한 3D 뷰포트 블랙스크린 방지
+            urpCam.renderPostProcessing = false;
+#else
             urpCam.renderPostProcessing = true;
+#endif
 
             return cam;
         }

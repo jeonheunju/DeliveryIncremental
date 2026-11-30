@@ -600,13 +600,24 @@ namespace OneSecondDelivery.Core
             return sprite;
         }
 
+        private static Font _bundledKoreanFont;
+
         public static Font GetUIFont(int size = 18)
         {
             if (Fonts.TryGetValue(size, out Font cached) && cached != null) return cached;
 
-            Font font = Font.CreateDynamicFontFromOSFont(
-                new[] { "Malgun Gothic", "맑은 고딕", "Noto Sans KR", "Apple SD Gothic Neo", "Segoe UI", "Arial" },
-                size);
+            if (_bundledKoreanFont == null)
+            {
+                _bundledKoreanFont = Resources.Load<Font>("Fonts/NanumGothic");
+            }
+
+            Font font = _bundledKoreanFont;
+            if (font == null)
+            {
+                font = Font.CreateDynamicFontFromOSFont(
+                    new[] { "Malgun Gothic", "맑은 고딕", "Noto Sans KR", "Apple SD Gothic Neo", "Segoe UI", "Arial" },
+                    size);
+            }
 
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Fonts[size] = font;

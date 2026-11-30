@@ -52,8 +52,23 @@ namespace OneSecondDelivery.UI
             }
         }
 
+        private void StartNewGameFromTitle()
+        {
+            bool fast = GameManager.Instance != null && GameManager.Instance.IsFastMode;
+            WorldPhaseMapController.Instance?.ResetToInitialState();
+            GameManager.Instance?.ResetRuntimeState(keepTitleOpen: false);
+            GameManager.Instance?.SetFastMode(fast);
+            if (_titleCanvasObj != null) _titleCanvasObj.SetActive(false);
+        }
+
         private void Update()
         {
+            if (_titleCanvasObj != null && _titleCanvasObj.activeSelf &&
+                (InputAdapter.GetKeyDown(KeyCode.Return) || InputAdapter.GetKeyDown(KeyCode.KeypadEnter)))
+            {
+                StartNewGameFromTitle();
+            }
+
             if (_waitingTimelapseFinish && CameraRigController.Instance != null && !CameraRigController.Instance.IsTimelapsePlaying)
             {
                 _waitingTimelapseFinish = false;
@@ -208,16 +223,11 @@ namespace OneSecondDelivery.UI
             str.anchoredPosition = new Vector2(0f, 88f);
             str.sizeDelta = new Vector2(0f, 52f);
             var startBtn = startGo.AddComponent<Button>();
+            startBody.raycastTarget = true;
             startBtn.targetGraphic = startBody;
+            startBtn.interactable = true;
             startGo.AddComponent<UIButtonJuice>();
-            startBtn.onClick.AddListener(() =>
-            {
-                bool fast = GameManager.Instance != null && GameManager.Instance.IsFastMode;
-                WorldPhaseMapController.Instance?.ResetToInitialState();
-                GameManager.Instance?.ResetRuntimeState(keepTitleOpen: false);
-                GameManager.Instance?.SetFastMode(fast);
-                _titleCanvasObj.SetActive(false);
-            });
+            startBtn.onClick.AddListener(StartNewGameFromTitle);
             var stTxt = UIStyleKit.CreateText("Txt", startGo.transform, 20, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             stTxt.text = "새 배달 사업 시작";
             UIStyleKit.StretchFull(stTxt.GetComponent<RectTransform>());
