@@ -100,14 +100,19 @@ namespace OneSecondDelivery.Visuals
 
         private static void BuildWalk(Transform pivot, GameConfig config)
         {
-            Material charcoal = ProceduralVisuals.CreateLitMaterial(config.charcoalColor, 0.14f);
-            Material mint = ProceduralVisuals.CreateLitMaterial(config.mintPrimaryColor, 0.18f);
+            Material charcoal = ProceduralVisuals.CreateLitMaterial(config.charcoalColor, 0.16f);
+            Material mint = ProceduralVisuals.CreateLitMaterial(config.mintPrimaryColor, 0.22f);
+            Material vestMat = ProceduralVisuals.CreateLitMaterial(config.phase2OrangeColor, 0.25f);
+            Material visorMat = ProceduralVisuals.CreateEmissiveMaterial(config.boostedRouteLineColor, config.boostedRouteLineColor, 1.3f);
             Material skin = ProceduralVisuals.CreateLitMaterial(new Color(0.98f, 0.87f, 0.78f, 1f), 0.12f);
 
             CreatePart("Torso", pivot, PrimitiveType.Capsule, new Vector3(0f, 0.48f, 0f), new Vector3(0.42f, 0.36f, 0.42f), charcoal);
+            CreatePart("CourierVest", pivot, PrimitiveType.Cube, new Vector3(0f, 0.54f, 0.03f), new Vector3(0.46f, 0.30f, 0.44f), vestMat);
             CreatePart("Head", pivot, PrimitiveType.Sphere, new Vector3(0f, 0.92f, 0f), new Vector3(0.32f, 0.32f, 0.32f), skin);
-            CreatePart("Helmet", pivot, PrimitiveType.Sphere, new Vector3(0f, 1.01f, 0f), new Vector3(0.36f, 0.24f, 0.36f), mint);
-            CreatePart("MintBackpack", pivot, PrimitiveType.Cube, new Vector3(0f, 0.56f, -0.25f), new Vector3(0.44f, 0.44f, 0.28f), mint);
+            CreatePart("Helmet", pivot, PrimitiveType.Sphere, new Vector3(0f, 1.01f, 0f), new Vector3(0.38f, 0.24f, 0.38f), mint);
+            CreatePart("Visor", pivot, PrimitiveType.Cube, new Vector3(0f, 0.96f, 0.16f), new Vector3(0.24f, 0.09f, 0.10f), visorMat);
+            CreatePart("MintBackpack", pivot, PrimitiveType.Cube, new Vector3(0f, 0.58f, -0.27f), new Vector3(0.46f, 0.46f, 0.30f), mint);
+            CreatePart("PackStripe", pivot, PrimitiveType.Cube, new Vector3(0f, 0.62f, -0.43f), new Vector3(0.40f, 0.08f, 0.03f), visorMat);
         }
 
         private static void BuildBicycle(Transform pivot, GameConfig config, VehicleRigHandles handles, bool isEBike)
@@ -116,6 +121,7 @@ namespace OneSecondDelivery.Visuals
             Material frameMat = ProceduralVisuals.CreateLitMaterial(config.charcoalColor, 0.20f);
             Material wheelMat = ProceduralVisuals.CreateLitMaterial(new Color(0.14f, 0.16f, 0.19f, 1f), 0.16f);
             Material accentMat = ProceduralVisuals.CreateLitMaterial(accentColor, 0.22f);
+            Material headLightMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(1f, 0.95f, 0.72f, 1f), new Color(1f, 0.90f, 0.55f, 1f), 2.1f);
             Material skinMat = ProceduralVisuals.CreateLitMaterial(new Color(0.98f, 0.87f, 0.78f, 1f), 0.12f);
 
             float wheelThick = isEBike ? 0.09f : 0.055f;
@@ -130,6 +136,7 @@ namespace OneSecondDelivery.Visuals
             CreatePart("FrameBar", pivot, PrimitiveType.Cube, new Vector3(0f, 0.36f, 0.02f), new Vector3(0.11f, 0.13f, 0.86f), frameMat);
             CreatePart("HandlePost", pivot, PrimitiveType.Cube, new Vector3(0f, 0.56f, 0.36f), new Vector3(0.08f, 0.40f, 0.08f), frameMat);
             CreatePart("HandleBar", pivot, PrimitiveType.Cube, new Vector3(0f, 0.74f, 0.36f), new Vector3(0.48f, 0.06f, 0.06f), frameMat);
+            CreatePart("HeadLight", pivot, PrimitiveType.Sphere, new Vector3(0f, 0.68f, 0.44f), new Vector3(0.12f, 0.12f, 0.12f), headLightMat);
 
             if (isEBike)
             {
@@ -140,8 +147,10 @@ namespace OneSecondDelivery.Visuals
             var torso = CreatePart("RiderTorso", pivot, PrimitiveType.Capsule, new Vector3(0f, 0.66f, 0.06f), new Vector3(0.36f, 0.30f, 0.36f), frameMat);
             torso.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
             CreatePart("RiderHead", pivot, PrimitiveType.Sphere, new Vector3(0f, 1.03f, 0.16f), new Vector3(0.28f, 0.28f, 0.28f), skinMat);
-            CreatePart("RiderHelmet", pivot, PrimitiveType.Sphere, new Vector3(0f, 1.11f, 0.16f), new Vector3(0.32f, 0.22f, 0.32f), accentMat);
-            CreatePart("DeliveryBox", pivot, PrimitiveType.Cube, new Vector3(0f, 0.66f, -0.34f), new Vector3(0.58f, 0.48f, 0.54f), accentMat);
+            CreatePart("RiderHelmet", pivot, PrimitiveType.Sphere, new Vector3(0f, 1.11f, 0.16f), new Vector3(0.34f, 0.22f, 0.34f), accentMat);
+            CreatePart("RiderVisor", pivot, PrimitiveType.Cube, new Vector3(0f, 1.05f, 0.30f), new Vector3(0.22f, 0.08f, 0.09f), headLightMat);
+            CreatePart("DeliveryBox", pivot, PrimitiveType.Cube, new Vector3(0f, 0.66f, -0.34f), new Vector3(0.60f, 0.50f, 0.56f), accentMat);
+            CreatePart("BoxStripe", pivot, PrimitiveType.Cube, new Vector3(0f, 0.68f, -0.63f), new Vector3(0.50f, 0.09f, 0.03f), headLightMat);
         }
 
         private static void BuildMotorcycle(Transform pivot, GameConfig config, VehicleRigHandles handles)

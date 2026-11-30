@@ -23,9 +23,10 @@ namespace OneSecondDelivery.Core
     [Serializable]
     public sealed class GameSaveData
     {
-        public int version = 1;
+        public int version = 2;
         public double money;
         public double totalEarned;
+        public double lifetimeEarned;
         public long totalDeliveries;
         public int maxCombo;
         public float elapsedPlayTime;
@@ -36,17 +37,26 @@ namespace OneSecondDelivery.Core
         public float bgmVolume = 0.45f;
         public float sfxVolume = 0.75f;
         public int onboardingStep;
+
+        // v2.0 환생 & 신규 컨텐츠 상태
+        public int rebirthCount;
+        public int patentPoints;
+        public int activePolicy;
+        public int eventsCleared;
+        public List<int> unlockedPerks = new List<int>();
+        public List<int> landmarkLevels = new List<int>();
+
         public List<SkillSaveEntry> skills = new List<SkillSaveEntry>();
         public List<int> unlockedCityHubIds = new List<int>();
         public List<MacroRouteSaveEntry> routes = new List<MacroRouteSaveEntry>();
     }
 
     /// <summary>
-    /// JSON 기반 로컬 세이브/로드 관리자 (자동 저장 및 새 게임 초기화 지원).
+    /// JSON 기반 로컬 세이브/로드 관리자 (v2.0 환생·특허·정책·랜드마크 포함).
     /// </summary>
     public static class SaveLoadManager
     {
-        private const string FileName = "one_second_delivery_save_v1.json";
+        private const string FileName = "one_second_delivery_save_v2.json";
 
         public static string SaveFilePath => Path.Combine(Application.persistentDataPath, FileName);
 
@@ -57,10 +67,7 @@ namespace OneSecondDelivery.Core
 
         public static void Save(GameSaveData data)
         {
-            if (data == null)
-            {
-                return;
-            }
+            if (data == null) return;
 
             try
             {
@@ -76,18 +83,12 @@ namespace OneSecondDelivery.Core
         public static bool TryLoad(out GameSaveData data)
         {
             data = null;
-            if (!HasSaveFile())
-            {
-                return false;
-            }
+            if (!HasSaveFile()) return false;
 
             try
             {
                 string json = File.ReadAllText(SaveFilePath);
-                if (string.IsNullOrEmpty(json))
-                {
-                    return false;
-                }
+                if (string.IsNullOrEmpty(json)) return false;
 
                 data = JsonUtility.FromJson<GameSaveData>(json);
                 return data != null;

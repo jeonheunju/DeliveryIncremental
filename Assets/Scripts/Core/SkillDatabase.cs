@@ -54,7 +54,9 @@ namespace OneSecondDelivery.Core
     }
 
     /// <summary>
-    /// 33개 노드로 구성된 5대 브랜치(핵심 진화, 자동화/규칙파괴, 물량증설, 커서손맛, 경제/피버) 스킬 데이터베이스.
+    /// 39개 노드로 구성된 v2.0 스킬 데이터베이스.
+    /// 각 Phase의 핵심 강화를 마쳐야만 다음 맵 진출이 열리도록 선행 조건을 묶고,
+    /// 2시간 30분 / 6회 환생 볼륨에 맞춰 비용 커브를 재설계했다.
     /// </summary>
     public static class SkillDatabase
     {
@@ -84,30 +86,37 @@ namespace OneSecondDelivery.Core
             OrderedList.Clear();
             Map.Clear();
 
-            // ─── 1. CORE EVOLUTION SPINE (Y축 상향 진행) ───
+            // ─── 1. CORE EVOLUTION SPINE (단계별 완전 정복 후 진출) ───
             Register(new SkillDefinition(
                 SkillId.UnlockBicycle,
                 "자전거 해금",
-                "도보에서 자전거로 탈것 진화! Lv.2~3 추가 강화 시 속도 +35% & 수익 +38%씩 상승.",
+                "도보에서 자전거로 탈것 진화! Lv.2~3 강화 시 속도 +35% & 수익 +35%씩 상승.",
                 "[VEHICLE TIER 2]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Bicycle,
-                new Vector2(0f, -520f),
+                new Vector2(0f, -540f),
                 Array.Empty<SkillId>(),
                 GamePhase.Neighborhood,
-                3, 75d, 2.5d));
+                3, 180d, 2.8d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockPhase2City,
                 "도시 진출 · 줌아웃",
-                "카메라가 동네에서 구(區) 단위 도시로 심리스 줌아웃됩니다! 허브 건설 & 노선망 개방.",
+                "동네 핵심 강화를 모두 마친 뒤 구(區) 단위 도시로 심리스 줌아웃! 허브 & 노선망 개방.",
                 "[PHASE 2 UNLOCK]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Hub,
                 new Vector2(0f, -340f),
-                new[] { SkillId.UnlockBicycle },
+                new[] {
+                    SkillId.UnlockBicycle,
+                    SkillId.CarryCapacity,
+                    SkillId.HireNeighborhoodCourier,
+                    SkillId.AuraRadiusUpgrade,
+                    SkillId.OrderSurge,
+                    SkillId.MagneticBlackhole
+                },
                 GamePhase.Neighborhood,
-                1, 1400d, 1.0d));
+                1, 15000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockEBike,
@@ -116,10 +125,10 @@ namespace OneSecondDelivery.Core
                 "[VEHICLE TIER 3]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Bicycle,
-                new Vector2(-115f, -180f),
+                new Vector2(-120f, -180f),
                 new[] { SkillId.UnlockPhase2City },
                 GamePhase.City,
-                3, 1200d, 2.35d));
+                3, 22000d, 2.5d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockMotorcycle,
@@ -128,10 +137,10 @@ namespace OneSecondDelivery.Core
                 "[VEHICLE TIER 4]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Motorcycle,
-                new Vector2(115f, -180f),
+                new Vector2(120f, -180f),
                 new[] { SkillId.UnlockPhase2City },
                 GamePhase.City,
-                3, 3800d, 2.4d));
+                3, 68000d, 2.6d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockTruck,
@@ -143,19 +152,26 @@ namespace OneSecondDelivery.Core
                 new Vector2(0f, -30f),
                 new[] { SkillId.UnlockEBike, SkillId.UnlockMotorcycle },
                 GamePhase.City,
-                3, 26000d, 2.45d));
+                3, 320000d, 2.7d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockPhase3National,
                 "전국 진출 · 줌아웃",
-                "카메라가 한반도 전국 지도로 줌아웃됩니다! 8대 도시를 마우스 드래그로 연결하세요.",
+                "도시 물류망을 완성한 뒤 한반도 전국 지도로 줌아웃! 8대 도시 철도·고속도로 개방.",
                 "[PHASE 3 UNLOCK]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Train,
                 new Vector2(0f, 130f),
-                new[] { SkillId.UnlockTruck },
+                new[] {
+                    SkillId.UnlockTruck,
+                    SkillId.AiDispatch,
+                    SkillId.CityFleetExpand,
+                    SkillId.SweepShockwave,
+                    SkillId.TrafficHack,
+                    SkillId.UndergroundHyperloop
+                },
                 GamePhase.City,
-                1, 220000d, 1.0d));
+                1, 1500000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockTrailer,
@@ -164,10 +180,10 @@ namespace OneSecondDelivery.Core
                 "[VEHICLE TIER 6]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Truck,
-                new Vector2(-115f, 290f),
+                new Vector2(-120f, 290f),
                 new[] { SkillId.UnlockPhase3National },
                 GamePhase.National,
-                3, 260000d, 2.4d));
+                3, 2400000d, 2.6d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockTrain,
@@ -176,22 +192,29 @@ namespace OneSecondDelivery.Core
                 "[VEHICLE TIER 7]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Train,
-                new Vector2(115f, 290f),
+                new Vector2(120f, 290f),
                 new[] { SkillId.UnlockPhase3National },
                 GamePhase.National,
-                3, 780000d, 2.5d));
+                3, 7500000d, 2.7d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockPhase4Global,
                 "전세계 진출 · 줌아웃",
-                "카메라가 전 세계 6대륙 지도로 줌아웃됩니다! 해운·항공 물류 & 제트기류 브러시 해금.",
+                "전국 철도망을 완공한 뒤 전 세계 6대륙 지도로 줌아웃! 해운·항공 물류 & 제트기류 해금.",
                 "[PHASE 4 UNLOCK]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Globe,
                 new Vector2(0f, 450f),
-                new[] { SkillId.UnlockTrailer, SkillId.UnlockTrain },
+                new[] {
+                    SkillId.UnlockTrailer,
+                    SkillId.UnlockTrain,
+                    SkillId.AutoConveyor,
+                    SkillId.KtxExpress,
+                    SkillId.FeverOverdrive,
+                    SkillId.DroneAirdrop
+                },
                 GamePhase.National,
-                1, 12000000d, 1.0d));
+                1, 150000000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockShip,
@@ -200,10 +223,10 @@ namespace OneSecondDelivery.Core
                 "[VEHICLE TIER 8]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Ship,
-                new Vector2(-115f, 600f),
+                new Vector2(-120f, 600f),
                 new[] { SkillId.UnlockPhase4Global },
                 GamePhase.Global,
-                3, 16000000d, 2.45d));
+                3, 350000000d, 2.8d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockPlane,
@@ -212,22 +235,30 @@ namespace OneSecondDelivery.Core
                 "[VEHICLE TIER 9]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Plane,
-                new Vector2(115f, 600f),
+                new Vector2(120f, 600f),
                 new[] { SkillId.UnlockPhase4Global },
                 GamePhase.Global,
-                3, 55000000d, 2.55d));
+                3, 1200000000d, 2.9d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockOrbitalRocket,
                 "전 세계 1초 배송 프로젝트",
-                "지구 궤도에서 1초 만에 택배를 투하하는 궤도 로켓 발사! (14.5초 타임랩스 엔딩)",
+                "환생 6회 이상(성층권 허가증) + 전 지구 물류 완성 시 궤도 로켓 발사! (진엔딩)",
                 "[FINALE · 궤도 로켓]",
                 SkillBranch.CoreEvolution,
                 SkillIconKind.Rocket,
-                new Vector2(0f, 770f),
-                new[] { SkillId.UnlockShip, SkillId.UnlockPlane },
+                new Vector2(0f, 790f),
+                new[] {
+                    SkillId.UnlockShip,
+                    SkillId.UnlockPlane,
+                    SkillId.GlobalFleetExpand,
+                    SkillId.JetstreamMastery,
+                    SkillId.ComboLimitBreak,
+                    SkillId.OrbitalRailgun,
+                    SkillId.ViralReviewBoom
+                },
                 GamePhase.Global,
-                1, 360000000d, 1.0d));
+                1, 120000000000d, 1.0d));
 
             // ─── 2. AUTOMATION & RULE BREAKERS ───
             Register(new SkillDefinition(
@@ -237,10 +268,10 @@ namespace OneSecondDelivery.Core
                 "[RULE BREAKER]",
                 SkillBranch.AutomationAndRules,
                 SkillIconKind.Walk,
-                new Vector2(-280f, -520f),
+                new Vector2(-280f, -540f),
                 Array.Empty<SkillId>(),
                 GamePhase.Neighborhood,
-                4, 35d, 1.95d));
+                4, 85d, 2.2d));
 
             Register(new SkillDefinition(
                 SkillId.ShortcutUnlock,
@@ -249,22 +280,22 @@ namespace OneSecondDelivery.Core
                 "[RULE BREAKER]",
                 SkillBranch.AutomationAndRules,
                 SkillIconKind.Bolt,
-                new Vector2(-470f, -430f),
+                new Vector2(-470f, -450f),
                 new[] { SkillId.CarryCapacity },
                 GamePhase.Neighborhood,
-                1, 150d, 1.0d));
+                1, 650d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.AiDispatch,
                 "AI 자동 배차 시스템",
-                "동네 단계 수익을 2.5배 증폭하고 줌아웃 후에도 강력한 패시브 DPS를 생성합니다.",
+                "동네 단계 수익을 2.0배 증폭하고 줌아웃 후에도 강력한 패시브 DPS를 생성합니다.",
                 "[AUTOMATION]",
                 SkillBranch.AutomationAndRules,
                 SkillIconKind.Conveyor,
-                new Vector2(-325f, -260f),
+                new Vector2(-330f, -260f),
                 new[] { SkillId.UnlockPhase2City, SkillId.CarryCapacity },
                 GamePhase.City,
-                2, 2400d, 2.4d));
+                2, 32000d, 2.6d));
 
             Register(new SkillDefinition(
                 SkillId.IgnoreTrafficLights,
@@ -273,10 +304,10 @@ namespace OneSecondDelivery.Core
                 "[RULE BREAKER]",
                 SkillBranch.AutomationAndRules,
                 SkillIconKind.Bolt,
-                new Vector2(-520f, -190f),
+                new Vector2(-530f, -190f),
                 new[] { SkillId.AiDispatch },
                 GamePhase.City,
-                1, 6500d, 1.0d));
+                1, 95000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.ChainDrop,
@@ -288,7 +319,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(-360f, -30f),
                 new[] { SkillId.UnlockTruck, SkillId.IgnoreTrafficLights },
                 GamePhase.City,
-                1, 45000d, 1.0d));
+                1, 480000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.DroneAssist,
@@ -300,19 +331,19 @@ namespace OneSecondDelivery.Core
                 new Vector2(-560f, 30f),
                 new[] { SkillId.ChainDrop },
                 GamePhase.City,
-                1, 95000d, 1.0d));
+                1, 820000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.AutoConveyor,
                 "자동 분류 컨베이어",
-                "전국 허브 및 열차·트레일러 상하차 대기시간 0초 + 전국 수익 +40% 증폭!",
+                "전국 허브 및 열차·트레일러 상하차 대기시간 0초 + 전국 수익 +35% 증폭!",
                 "[AUTOMATION]",
                 SkillBranch.AutomationAndRules,
                 SkillIconKind.Conveyor,
                 new Vector2(-420f, 240f),
                 new[] { SkillId.UnlockPhase3National },
                 GamePhase.National,
-                2, 420000d, 2.5d));
+                2, 4200000d, 2.8d));
 
             // ─── 3. FLEET & VOLUME EXPANSION ───
             Register(new SkillDefinition(
@@ -322,10 +353,10 @@ namespace OneSecondDelivery.Core
                 "[FLEET +1]",
                 SkillBranch.FleetExpansion,
                 SkillIconKind.Walk,
-                new Vector2(280f, -520f),
+                new Vector2(280f, -540f),
                 Array.Empty<SkillId>(),
                 GamePhase.Neighborhood,
-                8, 25d, 1.60d));
+                8, 60d, 1.85d));
 
             Register(new SkillDefinition(
                 SkillId.CityFleetExpand,
@@ -334,10 +365,10 @@ namespace OneSecondDelivery.Core
                 "[FLEET EXPAND]",
                 SkillBranch.FleetExpansion,
                 SkillIconKind.Truck,
-                new Vector2(325f, -240f),
+                new Vector2(330f, -240f),
                 new[] { SkillId.UnlockPhase2City, SkillId.HireNeighborhoodCourier },
                 GamePhase.City,
-                4, 2800d, 2.15d));
+                4, 38000d, 2.35d));
 
             Register(new SkillDefinition(
                 SkillId.TrainCarExpansion,
@@ -349,19 +380,19 @@ namespace OneSecondDelivery.Core
                 new Vector2(350f, 180f),
                 new[] { SkillId.UnlockTrain },
                 GamePhase.National,
-                3, 1400000d, 2.35d));
+                3, 14000000d, 2.6d));
 
             Register(new SkillDefinition(
                 SkillId.KtxExpress,
                 "KTX 초특급 배송",
-                "화물 열차가 붉은 네온 잔상을 남기며 초고속 질주, 열차 수익 1.85배!",
+                "화물 열차가 붉은 네온 잔상을 남기며 초고속 질주, 열차 수익 1.75배!",
                 "[EXPRESS MODE]",
                 SkillBranch.FleetExpansion,
                 SkillIconKind.Bolt,
                 new Vector2(540f, 290f),
                 new[] { SkillId.TrainCarExpansion },
                 GamePhase.National,
-                1, 3800000d, 1.0d));
+                1, 42000000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.GlobalFleetExpand,
@@ -373,7 +404,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(360f, 520f),
                 new[] { SkillId.UnlockPhase4Global, SkillId.CityFleetExpand },
                 GamePhase.Global,
-                4, 24000000d, 2.35d));
+                4, 650000000d, 2.7d));
 
             // ─── 4. ACTIVE CURSOR & HANDS-ON JUICE ───
             Register(new SkillDefinition(
@@ -383,22 +414,22 @@ namespace OneSecondDelivery.Core
                 "[ACTIVE CURSOR]",
                 SkillBranch.ActiveCursor,
                 SkillIconKind.Aura,
-                new Vector2(280f, -380f),
+                new Vector2(280f, -400f),
                 Array.Empty<SkillId>(),
                 GamePhase.Neighborhood,
-                5, 40d, 1.85d));
+                5, 95d, 2.1d));
 
             Register(new SkillDefinition(
                 SkillId.AuraBoostPower,
                 "터보 부스트 강화",
-                "오라 안의 운송수단 속도 배율(+45%)과 수익 배율(+22%)을 극대화합니다.",
+                "오라 안의 운송수단 속도 배율(+32%)과 수익 배율(+15%)을 극대화합니다.",
                 "[ACTIVE CURSOR]",
                 SkillBranch.ActiveCursor,
                 SkillIconKind.Bolt,
-                new Vector2(490f, -360f),
+                new Vector2(490f, -380f),
                 new[] { SkillId.AuraRadiusUpgrade },
                 GamePhase.Neighborhood,
-                5, 115d, 2.1d));
+                5, 260d, 2.35d));
 
             Register(new SkillDefinition(
                 SkillId.SweepShockwave,
@@ -407,10 +438,10 @@ namespace OneSecondDelivery.Core
                 "[NEW MECHANIC]",
                 SkillBranch.ActiveCursor,
                 SkillIconKind.Aura,
-                new Vector2(520f, -120f),
+                new Vector2(530f, -120f),
                 new[] { SkillId.AuraBoostPower, SkillId.UnlockPhase2City },
                 GamePhase.City,
-                2, 5500d, 2.4d));
+                2, 75000d, 2.6d));
 
             Register(new SkillDefinition(
                 SkillId.GoldenVipBoost,
@@ -422,7 +453,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(560f, 40f),
                 new[] { SkillId.SweepShockwave },
                 GamePhase.City,
-                2, 55000d, 2.5d));
+                2, 520000d, 2.7d));
 
             Register(new SkillDefinition(
                 SkillId.JetstreamMastery,
@@ -434,7 +465,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(560f, 450f),
                 new[] { SkillId.UnlockPhase4Global, SkillId.GoldenVipBoost },
                 GamePhase.Global,
-                2, 35000000d, 2.6d));
+                2, 1800000000d, 2.9d));
 
             // ─── 5. ECONOMY & NEON FEVER ───
             Register(new SkillDefinition(
@@ -444,34 +475,34 @@ namespace OneSecondDelivery.Core
                 "[ECONOMY]",
                 SkillBranch.EconomyAndFever,
                 SkillIconKind.Coin,
-                new Vector2(-280f, -380f),
+                new Vector2(-280f, -400f),
                 Array.Empty<SkillId>(),
                 GamePhase.Neighborhood,
-                5, 55d, 2.05d));
+                5, 130d, 2.3d));
 
             Register(new SkillDefinition(
                 SkillId.PremiumPricing,
                 "프리미엄 로켓 배송 단가",
-                "모든 Phase의 기본 배달 단가가 레벨당 +22% 복리 상승합니다.",
-                "[ECONOMY x1.22]",
+                "모든 Phase의 기본 배달 단가가 레벨당 +18% 복리 상승합니다.",
+                "[ECONOMY x1.18]",
                 SkillBranch.EconomyAndFever,
                 SkillIconKind.Coin,
                 new Vector2(-500f, -310f),
                 new[] { SkillId.OrderSurge },
                 GamePhase.Neighborhood,
-                6, 175d, 2.25d));
+                6, 420d, 2.55d));
 
             Register(new SkillDefinition(
                 SkillId.FeverOverdrive,
                 "네온 피버 오버드라이브",
-                "다크모드 네온 피버 지속시간(+3초), 속도, 수익 배율(2.2배→3.2배)을 극한으로 끌어올립니다!",
+                "다크모드 네온 피버 지속시간(+3초), 속도, 수익 배율을 극한으로 끌어올립니다!",
                 "[FEVER BOOST]",
                 SkillBranch.EconomyAndFever,
                 SkillIconKind.Star,
                 new Vector2(-460f, 430f),
                 new[] { SkillId.PremiumPricing, SkillId.UnlockPhase3National },
                 GamePhase.National,
-                2, 1100000d, 2.8d));
+                2, 22000000d, 3.0d));
 
             Register(new SkillDefinition(
                 SkillId.ComboLimitBreak,
@@ -483,7 +514,80 @@ namespace OneSecondDelivery.Core
                 new Vector2(-360f, 610f),
                 new[] { SkillId.FeverOverdrive, SkillId.UnlockPhase4Global },
                 GamePhase.Global,
-                1, 85000000d, 1.0d));
+                1, 4500000000d, 1.0d));
+
+            // ─── 6. v2.0 색다른 규칙 변형 특수 강화 6종 ───
+            Register(new SkillDefinition(
+                SkillId.MagneticBlackhole,
+                "자석 블랙홀 스윕",
+                "우클릭 홀드 시 거대한 중력 블랙홀을 열어 반경 3배 내 모든 상자를 순식간에 흡입 정산합니다!",
+                "[SPECIAL MECHANIC]",
+                SkillBranch.ActiveCursor,
+                SkillIconKind.Magnet,
+                new Vector2(460f, -520f),
+                new[] { SkillId.AuraRadiusUpgrade },
+                GamePhase.Neighborhood,
+                2, 1800d, 3.2d));
+
+            Register(new SkillDefinition(
+                SkillId.TrafficHack,
+                "신호등 그린웨이브 해킹",
+                "교차로마다 연쇄 녹색 부스트 링이 생성되어 지나는 차량 속도와 단가를 순간 2배로 튕깁니다!",
+                "[RULE BREAKER]",
+                SkillBranch.AutomationAndRules,
+                SkillIconKind.Bolt,
+                new Vector2(-560f, -70f),
+                new[] { SkillId.IgnoreTrafficLights },
+                GamePhase.City,
+                1, 240000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.UndergroundHyperloop,
+                "도심 지하 하이퍼루프",
+                "도시·전국 허브 지하에 진공 튜브를 뚫어 30% 확률로 0.2초 만에 목적지까지 순간 직통 배송!",
+                "[NEW MECHANIC]",
+                SkillBranch.FleetExpansion,
+                SkillIconKind.Portal,
+                new Vector2(540f, -40f),
+                new[] { SkillId.CityFleetExpand },
+                GamePhase.City,
+                1, 580000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.DroneAirdrop,
+                "드론 공중 낙하산 투하",
+                "주기적으로 상공에서 황금 낙하산 보급 포드가 지붕 위로 직접 투하되어 추가 수익을 터트립니다!",
+                "[AIRDROP]",
+                SkillBranch.AutomationAndRules,
+                SkillIconKind.Drone,
+                new Vector2(-580f, 290f),
+                new[] { SkillId.AutoConveyor },
+                GamePhase.National,
+                2, 18000000d, 3.0d));
+
+            Register(new SkillDefinition(
+                SkillId.ViralReviewBoom,
+                "바이럴 별점 5.0 폭발",
+                "25콤보 이상 유지 시 모든 가게에 황금 별점 오라가 퍼지며 기본 단가 1.65배 폭등!",
+                "[VIRAL FEVER]",
+                SkillBranch.EconomyAndFever,
+                SkillIconKind.Star,
+                new Vector2(-560f, 580f),
+                new[] { SkillId.FeverOverdrive },
+                GamePhase.Global,
+                1, 2800000000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.OrbitalRailgun,
+                "대륙간 궤도 레일건 사출",
+                "글로벌 화물을 대륙 간 전자기 대포로 쏘아 포물선 직격 착탄! 전역 수익 x1.8 증폭.",
+                "[RAILGUN]",
+                SkillBranch.FleetExpansion,
+                SkillIconKind.Rocket,
+                new Vector2(560f, 620f),
+                new[] { SkillId.GlobalFleetExpand },
+                GamePhase.Global,
+                1, 12000000000d, 1.0d));
         }
 
         private static void Register(SkillDefinition def)

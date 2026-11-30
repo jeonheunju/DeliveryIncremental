@@ -80,7 +80,8 @@ namespace OneSecondDelivery.Interaction
             if (!_hasValidCursor) return;
 
             GamePhase viewing = GameManager.Instance.ViewingPhase;
-            float targetRadius = GameManager.Instance.GetAuraRadiusForPhase(viewing);
+            bool blackholeActive = GameManager.Instance.MagneticBlackholeLevel > 0 && InputAdapter.GetMouseButton(1) && !InputAdapter.IsPointerOverUI();
+            float targetRadius = GameManager.Instance.GetAuraRadiusForPhase(viewing) * (blackholeActive ? (2.2f + GameManager.Instance.MagneticBlackholeLevel * 0.5f) : 1f);
             _currentVisualRadius = Mathf.Lerp(_currentVisualRadius, targetRadius, Mathf.Clamp01(Time.deltaTime * 10f));
 
             bool boostedAny = false;
@@ -102,7 +103,7 @@ namespace OneSecondDelivery.Interaction
             }
 
             UpdateJetstreamBrush(viewing);
-            UpdateAuraVisual(boostedAny, viewing);
+            UpdateAuraVisual(boostedAny || blackholeActive, viewing);
             _prevCursorPos = _worldCursorPos;
         }
 

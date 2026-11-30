@@ -196,13 +196,13 @@ namespace OneSecondDelivery.Interaction
 
             if (_directionalLight != null)
             {
-                _directionalLight.color = Color.Lerp(new Color(1f, 0.99f, 0.97f, 1f), new Color(0.55f, 0.68f, 0.92f, 1f), _darkBlend);
-                _directionalLight.intensity = Mathf.Lerp(1.25f, 0.72f, _darkBlend);
+                _directionalLight.color = Color.Lerp(new Color(1f, 0.98f, 0.95f, 1f), new Color(0.55f, 0.68f, 0.92f, 1f), _darkBlend);
+                _directionalLight.intensity = Mathf.Lerp(0.96f, 0.72f, _darkBlend);
             }
 
-            RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.95f, 0.97f, 0.99f, 1f), new Color(0.20f, 0.28f, 0.44f, 1f), _darkBlend);
-            RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.86f, 0.89f, 0.93f, 1f), new Color(0.14f, 0.20f, 0.32f, 1f), _darkBlend);
-            RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.72f, 0.76f, 0.82f, 1f), new Color(0.10f, 0.14f, 0.24f, 1f), _darkBlend);
+            RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.84f, 0.88f, 0.92f, 1f), new Color(0.20f, 0.28f, 0.44f, 1f), _darkBlend);
+            RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.75f, 0.79f, 0.84f, 1f), new Color(0.14f, 0.20f, 0.32f, 1f), _darkBlend);
+            RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.62f, 0.66f, 0.72f, 1f), new Color(0.10f, 0.14f, 0.24f, 1f), _darkBlend);
 
             if (_bloom != null)
             {

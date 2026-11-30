@@ -80,6 +80,9 @@ namespace OneSecondDelivery.Visuals
                 SkillIconKind.Globe => EvaluateGlobe(p),
                 SkillIconKind.Hub => EvaluateHub(p),
                 SkillIconKind.Conveyor => EvaluateConveyor(p),
+                SkillIconKind.Magnet => Mathf.Min(SdRing(p, 0.62f, 0.14f), SdRoundedBox(p - new Vector2(0f, -0.32f), new Vector2(0.55f, 0.20f), 0.05f)),
+                SkillIconKind.Portal => Mathf.Min(SdRing(p, 0.70f, 0.09f), SdRing(p, 0.38f, 0.08f)),
+                SkillIconKind.Patent => Mathf.Min(SdStar5(p, 0.66f, 0.30f), SdRing(p, 0.78f, 0.06f)),
                 _ => SdCircle(p, 0.55f)
             };
         }

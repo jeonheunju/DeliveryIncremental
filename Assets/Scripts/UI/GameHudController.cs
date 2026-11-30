@@ -99,13 +99,20 @@ namespace OneSecondDelivery.UI
         private GameObject _skillTreeBadgeObj;
         private Text _hintText;
 
-        // 토스트 & 설정
+        // 토스트 & 설정 & 환생/전략 모달
         private Transform _toastContainer;
         private GameObject _settingsModal;
         private Slider _bgmSlider;
         private Slider _sfxSlider;
         private Text _darkToggleText;
         private Text _fastToggleText;
+
+        private GameObject _rebirthModal;
+        private Text _rebirthBtnSubText;
+        private Text _rebirthModalSummaryText;
+        private Button _rebirthExecuteBtn;
+        private Text _rebirthExecuteText;
+        private Text _landmarkBtnText;
 
         public void Initialize(GameConfig config)
         {
@@ -161,6 +168,11 @@ namespace OneSecondDelivery.UI
 
             if (showHud)
             {
+                if (InputAdapter.GetKeyDown(KeyCode.R) && _rebirthModal != null)
+                {
+                    _rebirthModal.SetActive(!_rebirthModal.activeSelf);
+                    RefreshRebirthModal();
+                }
                 UpdateRollingMoneyText();
                 UpdateDynamicBanners();
                 UpdateToasts();
@@ -286,6 +298,8 @@ namespace OneSecondDelivery.UI
         {
             GameManager gm = GameManager.Instance;
             if (gm == null || _config == null) return;
+
+            RefreshRebirthModal();
 
             GamePhase viewing = gm.ViewingPhase;
             Color accent = _config.GetPhaseAccentColor(viewing);
@@ -588,6 +602,7 @@ namespace OneSecondDelivery.UI
             BuildBottomDock(canvasGo.transform);
             BuildToastContainer(canvasGo.transform);
             BuildSettingsModal(canvasGo.transform);
+            BuildRebirthAndStrategyModal(canvasGo.transform);
         }
 
         private void BuildFeverEdgeOverlay(Transform parent)
@@ -921,7 +936,7 @@ namespace OneSecondDelivery.UI
             dr.anchorMax = new Vector2(0.5f, 0f);
             dr.pivot = new Vector2(0.5f, 0f);
             dr.anchoredPosition = new Vector2(0f, 18f);
-            dr.sizeDelta = new Vector2(1240f, 112f);
+            dr.sizeDelta = new Vector2(1380f, 112f);
 
             var layout = dock.AddComponent<HorizontalLayoutGroup>();
             layout.padding = new RectOffset(14, 14, 12, 12);
@@ -966,7 +981,7 @@ namespace OneSecondDelivery.UI
 
             var treeSub = UIStyleKit.CreateText("Sub", treeBtnGo.transform, 12, FontStyle.Normal, new Color(0.92f, 0.88f, 1f, 1f), TextAnchor.MiddleLeft);
             treeSub.verticalOverflow = VerticalWrapMode.Truncate;
-            treeSub.text = "33개 노드 · 4단계 줌아웃 해금";
+            treeSub.text = "39개 노드 · 4단계 줌아웃 해금";
             var tsr = treeSub.GetComponent<RectTransform>();
             tsr.anchorMin = new Vector2(0f, 0.10f);
             tsr.anchorMax = new Vector2(1f, 0.46f);
@@ -988,6 +1003,48 @@ namespace OneSecondDelivery.UI
             _skillTreeBadgeText = UIStyleKit.CreateText("Num", _skillTreeBadgeObj.transform, 16, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             UIStyleKit.StretchFull(_skillTreeBadgeText.GetComponent<RectTransform>());
             _skillTreeBadgeObj.SetActive(false);
+
+            // [R] 환생 · 특허 · 정책 버튼
+            var rebirthGo = UIStyleKit.CreateElevatedCard("OpenRebirthBtn", dock.transform, _roundedSprite, new Color(0.16f, 0.22f, 0.34f, 0.98f), _config.phase4GoldColor, _config.uiShadowColor, out Image rbBg, out _);
+            var rbLe = rebirthGo.AddComponent<LayoutElement>();
+            rbLe.flexibleWidth = 0.85f;
+            var rbBtn = rebirthGo.AddComponent<Button>();
+            rbBtn.targetGraphic = rbBg;
+            rbBtn.onClick.AddListener(() =>
+            {
+                if (_rebirthModal != null)
+                {
+                    _rebirthModal.SetActive(!_rebirthModal.activeSelf);
+                    RefreshRebirthModal();
+                }
+            });
+            rebirthGo.AddComponent<UIButtonJuice>();
+
+            var rbIcon = UIStyleKit.CreateIconImage("RbIcon", rebirthGo.transform, SkillIconKind.Patent, _config.phase4GoldColor);
+            var rir = rbIcon.GetComponent<RectTransform>();
+            rir.anchorMin = new Vector2(0f, 0.5f);
+            rir.anchorMax = new Vector2(0f, 0.5f);
+            rir.pivot = new Vector2(0f, 0.5f);
+            rir.anchoredPosition = new Vector2(14f, 0f);
+            rir.sizeDelta = new Vector2(32f, 32f);
+
+            var rbTitle = UIStyleKit.CreateText("Title", rebirthGo.transform, 16, FontStyle.Bold, _config.phase4GoldColor, TextAnchor.MiddleLeft);
+            rbTitle.verticalOverflow = VerticalWrapMode.Truncate;
+            rbTitle.text = "[R] 환생 · 전략";
+            var rtr = rbTitle.GetComponent<RectTransform>();
+            rtr.anchorMin = new Vector2(0f, 0.44f);
+            rtr.anchorMax = new Vector2(1f, 0.90f);
+            rtr.offsetMin = new Vector2(54f, 0f);
+            rtr.offsetMax = new Vector2(-10f, 0f);
+
+            _rebirthBtnSubText = UIStyleKit.CreateText("Sub", rebirthGo.transform, 12, FontStyle.Normal, Color.white, TextAnchor.MiddleLeft);
+            _rebirthBtnSubText.verticalOverflow = VerticalWrapMode.Truncate;
+            _rebirthBtnSubText.text = "환생 0/6 · 정책 & 랜드마크";
+            var rsr = _rebirthBtnSubText.GetComponent<RectTransform>();
+            rsr.anchorMin = new Vector2(0f, 0.10f);
+            rsr.anchorMax = new Vector2(1f, 0.46f);
+            rsr.offsetMin = new Vector2(54f, 0f);
+            rsr.offsetMax = new Vector2(-10f, 0f);
         }
 
         private QuickSkillSlot CreateQuickSkillSlot(Transform parent, int index)
@@ -1138,6 +1195,101 @@ namespace OneSecondDelivery.UI
             closeBtn.onClick.AddListener(() => _settingsModal.SetActive(false));
 
             _settingsModal.SetActive(false);
+        }
+
+        private void BuildRebirthAndStrategyModal(Transform parent)
+        {
+            _rebirthModal = UIStyleKit.CreateElevatedCard("RebirthModal", parent, _roundedSprite, _config.uiGlassDark, _config.phase4GoldColor, _config.uiShadowColor, out _, out _);
+            var mr = _rebirthModal.GetComponent<RectTransform>();
+            mr.anchorMin = new Vector2(0.5f, 0.5f);
+            mr.anchorMax = new Vector2(0.5f, 0.5f);
+            mr.pivot = new Vector2(0.5f, 0.5f);
+            mr.sizeDelta = new Vector2(560f, 540f);
+
+            var title = UIStyleKit.CreateText("Title", _rebirthModal.transform, 22, FontStyle.Bold, _config.phase4GoldColor, TextAnchor.MiddleCenter);
+            title.text = "환생 특허 · 물류 정책 · 랜드마크";
+            var tr = title.GetComponent<RectTransform>();
+            tr.anchorMin = new Vector2(0f, 1f);
+            tr.anchorMax = new Vector2(1f, 1f);
+            tr.pivot = new Vector2(0.5f, 1f);
+            tr.anchoredPosition = new Vector2(0f, -18f);
+            tr.sizeDelta = new Vector2(0f, 34f);
+
+            _rebirthModalSummaryText = UIStyleKit.CreateText("Summary", _rebirthModal.transform, 14, FontStyle.Normal, Color.white, TextAnchor.UpperLeft);
+            var sr = _rebirthModalSummaryText.GetComponent<RectTransform>();
+            sr.anchorMin = new Vector2(0.06f, 1f);
+            sr.anchorMax = new Vector2(0.94f, 1f);
+            sr.pivot = new Vector2(0.5f, 1f);
+            sr.anchoredPosition = new Vector2(0f, -62f);
+            sr.sizeDelta = new Vector2(0f, 130f);
+
+            _rebirthExecuteBtn = CreateModalButton(_rebirthModal.transform, "환생 실행", -202f, _config.phase4GoldColor, out _rebirthExecuteText);
+            _rebirthExecuteBtn.onClick.AddListener(() =>
+            {
+                if (GameManager.Instance != null && GameManager.Instance.ExecuteRebirth())
+                {
+                    RefreshRebirthModal();
+                }
+            });
+
+            var lmBtn = CreateModalButton(_rebirthModal.transform, "현재 지역 랜드마크 건설", -252f, _config.mintPrimaryColor, out _landmarkBtnText);
+            lmBtn.onClick.AddListener(() =>
+            {
+                if (GameManager.Instance != null)
+                {
+                    GameManager.Instance.TryUpgradeLandmark(GameManager.Instance.ViewingPhase);
+                    RefreshRebirthModal();
+                }
+            });
+
+            var p1 = CreateModalButton(_rebirthModal.transform, "정책 1: 새벽 로켓 집중 (피버/야간 x1.8)", -312f, _config.uiGlassCard, out _);
+            p1.onClick.AddListener(() => { GameManager.Instance?.SelectPolicy(LogisticsPolicy.DawnRocket); RefreshRebirthModal(); });
+
+            var p2 = CreateModalButton(_rebirthModal.transform, "정책 2: 드론 & 커서 올인 (에어드랍 x2.0)", -362f, _config.uiGlassCard, out _);
+            p2.onClick.AddListener(() => { GameManager.Instance?.SelectPolicy(LogisticsPolicy.DroneAllIn); RefreshRebirthModal(); });
+
+            var p3 = CreateModalButton(_rebirthModal.transform, "정책 3: 하이퍼 콤보 광풍 (콤보 보너스 x2.2)", -412f, _config.uiGlassCard, out _);
+            p3.onClick.AddListener(() => { GameManager.Instance?.SelectPolicy(LogisticsPolicy.HyperCombo); RefreshRebirthModal(); });
+
+            var closeBtn = CreateModalButton(_rebirthModal.transform, "닫기 [R]", -472f, new Color(0.24f, 0.28f, 0.36f, 1f), out _);
+            closeBtn.onClick.AddListener(() => _rebirthModal.SetActive(false));
+
+            _rebirthModal.SetActive(false);
+        }
+
+        private void RefreshRebirthModal()
+        {
+            if (GameManager.Instance == null) return;
+            var gm = GameManager.Instance;
+            if (_rebirthBtnSubText != null)
+            {
+                _rebirthBtnSubText.text = $"환생 {gm.RebirthCount}/6 · 정책 & 랜드마크";
+            }
+            if (_rebirthModal == null || !_rebirthModal.activeSelf) return;
+
+            double req = gm.GetNextRebirthRequirement();
+            RebirthPerkId? nextPerk = gm.GetNextUnlockablePerk();
+            string nextInfo = nextPerk.HasValue
+                ? $"{GameManager.GetPerkTitle(nextPerk.Value)}\n  → {GameManager.GetPerkDescription(nextPerk.Value)}"
+                : "모든 특허 해금 완료! (추가 환생 시 영구 배율 x1.65)";
+
+            _rebirthModalSummaryText.text =
+                $"누적 환생: <b>{gm.RebirthCount} / 6회</b>  (진엔딩 조건: 6회 이상 + 성층권 허가증)\n" +
+                $"현재 영구 배율: <b>x{gm.GetRebirthPermanentMultiplier():F2}</b>   |   활성 정책: <b>{gm.ActivePolicy}</b>\n" +
+                $"이번 회차 누적 수익: ₩{NumberFormatter.FormatCompact(gm.TotalEarned)} / 목표 ₩{NumberFormatter.FormatCompact(req)}\n\n" +
+                $"<color=#FFB800>다음 환생 보상:</color> {nextInfo}";
+
+            bool can = gm.CanRebirth();
+            _rebirthExecuteBtn.interactable = can;
+            _rebirthExecuteText.text = can
+                ? $"★ 지금 환생하기! (새 특허 해금)"
+                : $"환생 필요 누적 수익: ₩{NumberFormatter.FormatCompact(req)}";
+
+            int lmLvl = gm.GetLandmarkLevel(gm.ViewingPhase);
+            double lmCost = gm.GetLandmarkUpgradeCost(gm.ViewingPhase);
+            _landmarkBtnText.text = lmLvl >= 5
+                ? $"[{gm.ViewingPhase}] 랜드마크 Lv.5 MAX (+150%)"
+                : $"[{gm.ViewingPhase}] 랜드마크 Lv.{lmLvl}→{lmLvl + 1} (₩{NumberFormatter.FormatCompact(lmCost)})";
         }
 
         private Slider CreateLabeledSlider(Transform parent, string label, float yOffset, float initVal, UnityEngine.Events.UnityAction<float> onChanged)

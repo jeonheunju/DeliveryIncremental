@@ -68,6 +68,9 @@ namespace OneSecondDelivery.Bootstrap
             var cursorAura = GetOrCreateChildComponent<CursorAuraController>("CursorAura");
             cursorAura.Initialize(config, worldMap, courierManager, routeNetwork, mainCam);
 
+            var worldEvent = GetOrCreateChildComponent<WorldEventAndPolicyManager>("WorldEventAndPolicyManager");
+            worldEvent.Initialize(config, mainCam);
+
             var hud = GetOrCreateChildComponent<GameHudController>("GameHUD");
             hud.Initialize(config);
 
@@ -149,15 +152,15 @@ namespace OneSecondDelivery.Bootstrap
             }
 
             dirLight.transform.rotation = Quaternion.Euler(52f, -32f, 0f);
-            dirLight.color = new Color(1f, 0.99f, 0.97f, 1f);
-            dirLight.intensity = 1.25f;
+            dirLight.color = new Color(1f, 0.98f, 0.95f, 1f);
+            dirLight.intensity = 0.96f;
             dirLight.shadows = LightShadows.Soft;
-            dirLight.shadowStrength = 0.42f;
+            dirLight.shadowStrength = 0.46f;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.95f, 0.97f, 0.99f, 1f);
-            RenderSettings.ambientEquatorColor = new Color(0.86f, 0.89f, 0.93f, 1f);
-            RenderSettings.ambientGroundColor = new Color(0.72f, 0.76f, 0.82f, 1f);
+            RenderSettings.ambientSkyColor = new Color(0.84f, 0.88f, 0.92f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(0.75f, 0.79f, 0.84f, 1f);
+            RenderSettings.ambientGroundColor = new Color(0.62f, 0.66f, 0.72f, 1f);
             return dirLight;
         }
 

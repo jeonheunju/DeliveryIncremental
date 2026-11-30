@@ -246,7 +246,7 @@ namespace OneSecondDelivery.Map
             txt.fontSize = 22;
             txt.fontStyle = FontStyle.Bold;
             txt.alignment = TextAnchor.MiddleCenter;
-            txt.color = new Color(0.55f, 0.60f, 0.67f, 0.82f);
+            txt.color = new Color(0.95f, 0.97f, 1f, 0.88f);
             txt.text = roadName;
             txt.horizontalOverflow = HorizontalWrapMode.Overflow;
             var r = txtGo.GetComponent<RectTransform>();
@@ -336,7 +336,7 @@ namespace OneSecondDelivery.Map
             buildingsRoot.SetParent(_detailVisualsRoot.transform, false);
 
             Material lampMat = ProceduralVisuals.CreateLitMaterial(new Color(0.95f, 0.92f, 0.82f, 1f), 0.25f, true, MaterialThemeGroup.StreetLamp);
-            Material treeMat = ProceduralVisuals.CreateLitMaterial(new Color(0.68f, 0.86f, 0.66f, 1f), 0.1f, true, MaterialThemeGroup.Park);
+            Material treeMat = ProceduralVisuals.CreateLitMaterial(new Color(0.32f, 0.68f, 0.42f, 1f), 0.12f, true, MaterialThemeGroup.Park);
 
             for (int c = 0; c < cols - 1; c++)
             {

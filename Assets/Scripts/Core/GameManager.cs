@@ -8,7 +8,7 @@ using UnityEngine;
 namespace OneSecondDelivery.Core
 {
     /// <summary>
-    /// 전체 게임 상태, 4 Phase 진행, 33개 스킬 배율, 온보딩 3단계 미션, 경제/DPS, 엔딩/세이브 연동을 총괄한다.
+    /// v2.0 전체 게임 상태, 4 Phase 진행, 39개 스킬 배율, 6회 이상 환생 특허 시스템, 물류 정책, 랜드마크, 세이브/로드를 총괄한다.
     /// </summary>
     public sealed class GameManager : MonoBehaviour
     {
@@ -23,6 +23,8 @@ namespace OneSecondDelivery.Core
         [SerializeField] private GameConfig config;
 
         private readonly Dictionary<SkillId, int> _skillLevels = new Dictionary<SkillId, int>();
+        private readonly HashSet<RebirthPerkId> _unlockedPerks = new HashSet<RebirthPerkId>();
+        private readonly int[] _landmarkLevels = new int[4];
         private readonly Queue<DeliverySample> _dpsWindow = new Queue<DeliverySample>();
         private const float DpsWindowSeconds = 5f;
 
@@ -30,16 +32,24 @@ namespace OneSecondDelivery.Core
         private double _passiveHiddenPhaseDps;
         private float _statsRefreshTimer;
         private float _autoSaveTimer;
+        private float _airdropTimer = 8f;
 
         public GameConfig Config => config;
         public double Money { get; private set; }
         public double TotalEarned { get; private set; }
+        public double LifetimeEarned { get; private set; }
         public long TotalDeliveries { get; private set; }
         public double CurrentDps { get; private set; }
         public int ComboCount { get; private set; }
         public int MaxCombo { get; private set; }
         public float ComboTimer { get; private set; }
         public float ElapsedPlayTime { get; private set; }
+
+        // v2.0 환생 & 신규 컨텐츠
+        public int RebirthCount { get; private set; }
+        public int PatentPoints { get; private set; }
+        public int EventsCleared { get; private set; }
+        public LogisticsPolicy ActivePolicy { get; private set; } = LogisticsPolicy.None;
 
         public GamePhase HighestUnlockedPhase { get; private set; } = GamePhase.Neighborhood;
         public GamePhase ViewingPhase { get; private set; } = GamePhase.Neighborhood;
@@ -54,11 +64,11 @@ namespace OneSecondDelivery.Core
         public int OnboardingStep { get; private set; }
 
         // ─── 파생 스킬 레벨 접근자 ───
-        public int CourierCount => 1 + GetSkillLevel(SkillId.HireNeighborhoodCourier);
+        public int CourierCount => 1 + GetSkillLevel(SkillId.HireNeighborhoodCourier) + (HasRebirthPerk(RebirthPerkId.ShadowClone) ? 2 : 0);
         public int BicycleLevel => GetSkillLevel(SkillId.UnlockBicycle);
         public bool IsBicycleUnlocked => BicycleLevel > 0;
         public int CarryCapacity => config.baseCarryCapacity + GetSkillLevel(SkillId.CarryCapacity);
-        public bool IsShortcutUnlocked => GetSkillLevel(SkillId.ShortcutUnlock) > 0;
+        public bool IsShortcutUnlocked => GetSkillLevel(SkillId.ShortcutUnlock) > 0 || HasRebirthPerk(RebirthPerkId.DimensionalPortal);
         public int AiDispatchLevel => GetSkillLevel(SkillId.AiDispatch);
         public bool HasAiDispatch => AiDispatchLevel > 0;
         public bool HasIgnoreTrafficLights => GetSkillLevel(SkillId.IgnoreTrafficLights) > 0;
@@ -72,6 +82,51 @@ namespace OneSecondDelivery.Core
         public int FeverOverdriveLevel => GetSkillLevel(SkillId.FeverOverdrive);
         public bool HasComboLimitBreak => GetSkillLevel(SkillId.ComboLimitBreak) > 0;
 
+        // v2.0 특수 강화 6종 접근자
+        public int MagneticBlackholeLevel => GetSkillLevel(SkillId.MagneticBlackhole);
+        public bool HasTrafficHack => GetSkillLevel(SkillId.TrafficHack) > 0;
+        public bool HasUndergroundHyperloop => GetSkillLevel(SkillId.UndergroundHyperloop) > 0;
+        public int DroneAirdropLevel => GetSkillLevel(SkillId.DroneAirdrop);
+        public bool HasViralReviewBoom => GetSkillLevel(SkillId.ViralReviewBoom) > 0;
+        public bool HasOrbitalRailgun => GetSkillLevel(SkillId.OrbitalRailgun) > 0;
+
+        public bool HasRebirthPerk(RebirthPerkId perk) => _unlockedPerks.Contains(perk);
+        public int GetLandmarkLevel(GamePhase phase) => _landmarkLevels[Mathf.Clamp((int)phase, 0, 3)];
+
+        public double GetNextRebirthRequirement()
+        {
+            return Math.Round(25000d * Math.Pow(11.5d, RebirthCount));
+        }
+
+        public bool CanRebirth()
+        {
+            return TotalEarned >= GetNextRebirthRequirement();
+        }
+
+        public RebirthPerkId? GetNextUnlockablePerk()
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                var perk = (RebirthPerkId)i;
+                if (!_unlockedPerks.Contains(perk)) return perk;
+            }
+            return null;
+        }
+
+        public double GetRebirthPermanentMultiplier()
+        {
+            // 특허 하나당 기본 효율 + 랜드마크 + 6회 이상 추가 환생 보너스
+            double mult = 1d;
+            if (HasRebirthPerk(RebirthPerkId.MagnetStarter)) mult *= 1.35d;
+            if (HasRebirthPerk(RebirthPerkId.ShadowClone)) mult *= 1.45d;
+            if (HasRebirthPerk(RebirthPerkId.TimeWarp)) mult *= 1.55d;
+            if (HasRebirthPerk(RebirthPerkId.DimensionalPortal)) mult *= 1.65d;
+            if (HasRebirthPerk(RebirthPerkId.QuantumDuplicate)) mult *= 1.75d;
+            if (HasRebirthPerk(RebirthPerkId.OrbitalClearance)) mult *= 2.0d;
+            if (RebirthCount > 6) mult *= Math.Pow(1.65d, RebirthCount - 6);
+            return mult;
+        }
+
         public float CurrentNeighborhoodMoveSpeed
         {
             get
@@ -79,19 +134,53 @@ namespace OneSecondDelivery.Core
                 float speed = IsBicycleUnlocked
                     ? config.bicycleSpeed * GetVehicleSpeedMultiplier(VehicleTier.Bicycle)
                     : config.walkSpeed;
-                return speed * (HasAiDispatch ? 1.25f : 1f);
+                if (HasAiDispatch) speed *= 1.25f;
+                if (HasRebirthPerk(RebirthPerkId.TimeWarp)) speed *= 1.35f;
+                if (ActivePolicy == LogisticsPolicy.DroneAllIn) speed *= 0.85f;
+                return speed;
             }
         }
 
-        public float AuraRadiusBase => config.baseAuraRadius + GetSkillLevel(SkillId.AuraRadiusUpgrade) * config.auraRadiusPerLevel;
+        public float AuraRadiusBase => config.baseAuraRadius + GetSkillLevel(SkillId.AuraRadiusUpgrade) * config.auraRadiusPerLevel + (HasRebirthPerk(RebirthPerkId.MagnetStarter) ? 2.2f : 0f);
         public float AuraSpeedMultiplier => config.baseAuraSpeedMultiplier + GetSkillLevel(SkillId.AuraBoostPower) * config.auraSpeedMultPerLevel;
         public float AuraRevenueMultiplier => config.baseAuraRevenueMultiplier + GetSkillLevel(SkillId.AuraBoostPower) * config.auraRevenueMultPerLevel;
-        public int SweepParcelsPerPop => 1 + GetSkillLevel(SkillId.SweepShockwave) * 2;
+        public int SweepParcelsPerPop => 1 + GetSkillLevel(SkillId.SweepShockwave) * 2 + MagneticBlackholeLevel * 2;
 
-        public double OrderSpawnMultiplier => (1d + GetSkillLevel(SkillId.OrderSurge) * 0.45d) * (IsFastMode ? 1.35d : 1d);
-        public double GlobalPriceMultiplier => Math.Pow(1.22d, GetSkillLevel(SkillId.PremiumPricing)) * (IsFastMode ? config.fastDemoMultiplier : 1d);
+        public double OrderSpawnMultiplier
+        {
+            get
+            {
+                double m = (1d + GetSkillLevel(SkillId.OrderSurge) * 0.40d) * (IsFastMode ? 1.35d : 1d);
+                if (ActivePolicy == LogisticsPolicy.DawnRocket) m *= 0.85d;
+                return m;
+            }
+        }
 
-        public float ComboDuration => config.comboDuration + (HasComboLimitBreak ? 2.5f : 0f);
+        public double GlobalPriceMultiplier
+        {
+            get
+            {
+                double m = Math.Pow(1.18d, GetSkillLevel(SkillId.PremiumPricing))
+                    * (IsFastMode ? config.fastDemoMultiplier : 1d)
+                    * GetRebirthPermanentMultiplier();
+                if (HasTrafficHack) m *= 1.25d;
+                if (HasUndergroundHyperloop) m *= 1.30d;
+                if (HasOrbitalRailgun) m *= 1.80d;
+                if (HasViralReviewBoom && ComboCount >= 25) m *= 1.65d;
+                return m;
+            }
+        }
+
+        public float ComboDuration
+        {
+            get
+            {
+                float d = config.comboDuration + (HasComboLimitBreak ? 2.5f : 0f);
+                if (ActivePolicy == LogisticsPolicy.HyperCombo) d *= 0.75f;
+                return d;
+            }
+        }
+
         public int ComboMaxCap => HasComboLimitBreak ? 100 : 20;
 
         public VehicleTier HighestUnlockedVehicleTier
@@ -121,6 +210,7 @@ namespace OneSecondDelivery.Core
         public event Action<string, Color> OnToastRequested;
         public event Action<bool> OnSkillTreeToggled;
         public event Action OnGameReset;
+        public event Action<int> OnRebirthCompleted;
 
         private void Awake()
         {
@@ -139,7 +229,7 @@ namespace OneSecondDelivery.Core
             ResetRuntimeState(keepTitleOpen: true);
         }
 
-        public void ResetRuntimeState(bool keepTitleOpen)
+        public void ResetRuntimeState(bool keepTitleOpen, bool preserveRebirth = false)
         {
             Money = config.startingMoney;
             TotalEarned = 0d;
@@ -148,10 +238,21 @@ namespace OneSecondDelivery.Core
             ComboCount = 0;
             MaxCombo = 0;
             ComboTimer = 0f;
-            ElapsedPlayTime = 0f;
             _dpsWindow.Clear();
             _dpsWindowSum = 0d;
             _passiveHiddenPhaseDps = 0d;
+
+            if (!preserveRebirth)
+            {
+                ElapsedPlayTime = 0f;
+                LifetimeEarned = 0d;
+                RebirthCount = 0;
+                PatentPoints = 0;
+                EventsCleared = 0;
+                ActivePolicy = LogisticsPolicy.None;
+                _unlockedPerks.Clear();
+                Array.Clear(_landmarkLevels, 0, _landmarkLevels.Length);
+            }
 
             HighestUnlockedPhase = GamePhase.Neighborhood;
             ViewingPhase = GamePhase.Neighborhood;
@@ -159,7 +260,7 @@ namespace OneSecondDelivery.Core
             IsEndingPlaying = false;
             IsSkillTreeOpen = false;
             IsTitleOpen = keepTitleOpen;
-            OnboardingStep = 0;
+            OnboardingStep = preserveRebirth ? 3 : 0;
 
             _skillLevels.Clear();
             foreach (SkillId id in Enum.GetValues(typeof(SkillId)))
@@ -167,11 +268,121 @@ namespace OneSecondDelivery.Core
                 _skillLevels[id] = 0;
             }
 
+            // 환생 특허 1 보유 시 시작부터 자전거 1레벨 지급
+            if (preserveRebirth && HasRebirthPerk(RebirthPerkId.MagnetStarter))
+            {
+                _skillLevels[SkillId.UnlockBicycle] = 1;
+            }
+
             Time.timeScale = 1f;
             OnMoneyChanged?.Invoke(Money);
             OnViewingPhaseChanged?.Invoke(ViewingPhase);
             OnStatsChanged?.Invoke();
             OnGameReset?.Invoke();
+        }
+
+        public bool ExecuteRebirth()
+        {
+            if (!CanRebirth()) return false;
+
+            RebirthCount++;
+            PatentPoints++;
+            RebirthPerkId? nextPerk = GetNextUnlockablePerk();
+            if (nextPerk.HasValue)
+            {
+                _unlockedPerks.Add(nextPerk.Value);
+            }
+
+            ResetRuntimeState(keepTitleOpen: false, preserveRebirth: true);
+
+            if (Map.WorldPhaseMapController.Instance != null)
+            {
+                Map.WorldPhaseMapController.Instance.ApplySavedState(GamePhase.Neighborhood, new List<int>());
+            }
+            if (Courier.RouteNetworkController.Instance != null)
+            {
+                Courier.RouteNetworkController.Instance.ApplySavedRoutes(new List<MacroRouteSaveEntry>(), GamePhase.Neighborhood);
+            }
+            if (Courier.CourierManager.Instance != null)
+            {
+                Courier.CourierManager.Instance.SyncCouriersFromGameManager();
+            }
+
+            ProceduralAudioManager.Instance?.PlayGoldenFanfare();
+            string perkName = nextPerk.HasValue ? GetPerkTitle(nextPerk.Value) : $"환생 시너지 #{RebirthCount}";
+            PushToast($"★ 환생 {RebirthCount}회 달성! [{perkName}] 특허 영구 해금!", config.phase4GoldColor);
+            OnRebirthCompleted?.Invoke(RebirthCount);
+            SaveCurrentGame(showToast: false);
+            return true;
+        }
+
+        public static string GetPerkTitle(RebirthPerkId perk) => perk switch
+        {
+            RebirthPerkId.MagnetStarter => "특허 1: 자석 커서 & 스타터 바이크",
+            RebirthPerkId.ShadowClone => "특허 2: 홀로그램 분신 라이더 x2",
+            RebirthPerkId.TimeWarp => "특허 3: 시간 왜곡 오버클럭",
+            RebirthPerkId.DimensionalPortal => "특허 4: 차원 지름길 웜홀",
+            RebirthPerkId.QuantumDuplicate => "특허 5: 양자 복제 택배 (35%)",
+            RebirthPerkId.OrbitalClearance => "특허 6: 성층권 궤도 허가증 (진엔딩 해금)",
+            _ => "특허"
+        };
+
+        public static string GetPerkDescription(RebirthPerkId perk) => perk switch
+        {
+            RebirthPerkId.MagnetStarter => "오라 반경 +2.2m 확장, 환생 즉시 자전거 지급 & 영구 수익 x1.35",
+            RebirthPerkId.ShadowClone => "동네 배달원 +2명 영구 상시 합류 & 영구 수익 x1.45",
+            RebirthPerkId.TimeWarp => "배달 속도 +35%, 피버 게이지 충전 2배 & 영구 수익 x1.55",
+            RebirthPerkId.DimensionalPortal => "항상 지름길 직선 돌파 적용 & 영구 수익 x1.65",
+            RebirthPerkId.QuantumDuplicate => "배달 시 35% 확률로 상자 2배 양자 복제 & 영구 수익 x1.75",
+            RebirthPerkId.OrbitalClearance => "6회 환생 증표! 최종 '전 세계 1초 궤도 로켓' 발사 권한 해금",
+            _ => ""
+        };
+
+        public void SelectPolicy(LogisticsPolicy policy)
+        {
+            ActivePolicy = policy;
+            string name = policy switch
+            {
+                LogisticsPolicy.DawnRocket => "새벽 로켓 집중 (피버/야간 x1.8)",
+                LogisticsPolicy.DroneAllIn => "드론 & 커서 올인 (에어드랍/오라 x2.0)",
+                LogisticsPolicy.HyperCombo => "하이퍼 콤보 광풍 (콤보 보너스 x2.2)",
+                _ => "기본 물류 운영"
+            };
+            PushToast($"물류 정책 변경: {name}", config.mintPrimaryColor);
+            OnStatsChanged?.Invoke();
+        }
+
+        public double GetLandmarkUpgradeCost(GamePhase phase)
+        {
+            int lvl = GetLandmarkLevel(phase);
+            double baseCost = phase switch
+            {
+                GamePhase.Neighborhood => 2200d,
+                GamePhase.City => 180000d,
+                GamePhase.National => 24000000d,
+                _ => 2500000000d
+            };
+            return Math.Round(baseCost * Math.Pow(2.8d, lvl));
+        }
+
+        public bool TryUpgradeLandmark(GamePhase phase)
+        {
+            int idx = Mathf.Clamp((int)phase, 0, 3);
+            if (_landmarkLevels[idx] >= 5) return false;
+            double cost = GetLandmarkUpgradeCost(phase);
+            if (!TrySpendMoney(cost)) return false;
+            _landmarkLevels[idx]++;
+            ProceduralAudioManager.Instance?.PlayUpgradeChime();
+            PushToast($"[{phase}] 랜드마크 Lv.{_landmarkLevels[idx]} 완공! (지역 수익 +30%)", config.phase4GoldColor);
+            OnStatsChanged?.Invoke();
+            return true;
+        }
+
+        public void RecordEventCleared(double bonusReward)
+        {
+            EventsCleared++;
+            AddDirectMoney(bonusReward);
+            ProceduralAudioManager.Instance?.PlayGoldenFanfare();
         }
 
         public void SetTitleOpen(bool open)
@@ -268,15 +479,17 @@ namespace OneSecondDelivery.Core
         public float GetVehicleSpeedMultiplier(VehicleTier tier)
         {
             int lvl = GetVehicleUpgradeLevel(tier);
-            if (lvl <= 1) return 1f;
-            return 1f + (lvl - 1) * 0.35f;
+            float mult = lvl <= 1 ? 1f : 1f + (lvl - 1) * 0.35f;
+            if (HasRebirthPerk(RebirthPerkId.TimeWarp)) mult *= 1.35f;
+            if (ActivePolicy == LogisticsPolicy.DroneAllIn && tier <= VehicleTier.Train) mult *= 0.85f;
+            return mult;
         }
 
         public double GetVehicleRevenueMultiplier(VehicleTier tier)
         {
             int lvl = GetVehicleUpgradeLevel(tier);
             if (lvl <= 1) return 1d;
-            return Math.Pow(1.38d, lvl - 1);
+            return Math.Pow(1.35d, lvl - 1);
         }
 
         public int GetVehicleBonusCapacity(VehicleTier tier)
@@ -299,6 +512,20 @@ namespace OneSecondDelivery.Core
                 double passiveGain = _passiveHiddenPhaseDps * Time.deltaTime;
                 Money += passiveGain;
                 TotalEarned += passiveGain;
+                LifetimeEarned += passiveGain;
+            }
+
+            // 드론 공중 낙하산 투하 스킬(DroneAirdrop) 주기적 보급 포드 보상
+            if (!IsTitleOpen && DroneAirdropLevel > 0)
+            {
+                _airdropTimer -= Time.deltaTime;
+                if (_airdropTimer <= 0f)
+                {
+                    _airdropTimer = Mathf.Max(4f, 11f - DroneAirdropLevel * 2.5f);
+                    double dropBonus = GetPhaseBaseReward(ViewingPhase) * (6d + DroneAirdropLevel * 4d) * (ActivePolicy == LogisticsPolicy.DroneAllIn ? 2d : 1d);
+                    AddDirectMoney(dropBonus);
+                    PushToast($"[에어드랍 투하!] 보급 포드 정산 +{NumberFormatter.FormatMoney(dropBonus)}", config.boostedRouteLineColor);
+                }
             }
 
             bool statsDirty = false;
@@ -339,18 +566,19 @@ namespace OneSecondDelivery.Core
 
         public double GetPhaseBaseReward(GamePhase phase)
         {
+            double landmarkBonus = 1d + GetLandmarkLevel(phase) * 0.30d;
             double raw = phase switch
             {
                 GamePhase.Neighborhood => config.baseDeliveryReward
-                    * (HasAiDispatch ? 2.5d : 1d)
+                    * (HasAiDispatch ? 2.0d : 1d)
                     * GetVehicleRevenueMultiplier(IsBicycleUnlocked ? VehicleTier.Bicycle : VehicleTier.Walk),
                 GamePhase.City => config.phase2BaseReward,
-                GamePhase.National => config.phase3BaseReward * (1d + AutoConveyorLevel * 0.40d),
+                GamePhase.National => config.phase3BaseReward * (1d + AutoConveyorLevel * 0.35d),
                 GamePhase.Global => config.phase4BaseReward,
                 _ => config.baseDeliveryReward
             };
 
-            return raw * GlobalPriceMultiplier;
+            return raw * landmarkBonus * GlobalPriceMultiplier;
         }
 
         public float GetAuraRadiusForPhase(GamePhase phase)
@@ -370,13 +598,19 @@ namespace OneSecondDelivery.Core
             if (config == null || IsTitleOpen) return;
 
             int safeCount = Mathf.Max(1, parcelCount);
+            if (HasRebirthPerk(RebirthPerkId.QuantumDuplicate) && UnityEngine.Random.value < 0.35f)
+            {
+                safeCount *= 2;
+            }
+
             ComboCount = ComboTimer > 0f ? ComboCount + 1 : 1;
             if (ComboCount > MaxCombo) MaxCombo = ComboCount;
             ComboTimer = ComboDuration;
 
-            float comboMultiplier = 1f + Mathf.Min(ComboCount - 1, ComboMaxCap) * 0.03f;
-            float boostMultiplier = wasBoosted ? AuraRevenueMultiplier : 1f;
-            float bundleBonus = safeCount > 1 ? 1f + Mathf.Log(safeCount, 2f) * 0.18f : 1f;
+            float comboStep = ActivePolicy == LogisticsPolicy.HyperCombo ? 0.065f : 0.03f;
+            float comboMultiplier = 1f + Mathf.Min(ComboCount - 1, ComboMaxCap) * comboStep;
+            float boostMultiplier = wasBoosted ? AuraRevenueMultiplier * (ActivePolicy == LogisticsPolicy.DroneAllIn ? 1.45f : 1f) : 1f;
+            float bundleBonus = safeCount > 1 ? 1f + Mathf.Log(safeCount, 2f) * 0.16f : 1f;
 
             float feverMult = 1f;
             float rushMult = 1f;
@@ -384,7 +618,8 @@ namespace OneSecondDelivery.Core
             {
                 if (FeverAndRushManager.Instance.IsFeverActive)
                 {
-                    feverMult = config.feverRevenueMultiplier + FeverOverdriveLevel * 0.5f;
+                    feverMult = (config.feverRevenueMultiplier + FeverOverdriveLevel * 0.45f)
+                        * (ActivePolicy == LogisticsPolicy.DawnRocket ? 1.8f : 1f);
                 }
                 if (FeverAndRushManager.Instance.IsRushActive)
                 {
@@ -392,11 +627,12 @@ namespace OneSecondDelivery.Core
                 }
             }
 
-            double goldenMult = isGolden ? config.goldenRewardMultiplier * (1d + GoldenVipLevel * 0.6d) : 1d;
+            double goldenMult = isGolden ? config.goldenRewardMultiplier * (1d + GoldenVipLevel * 0.5d) : 1d;
             double reward = Math.Max(1d, Math.Round(baseRewardPerParcel * safeCount * boostMultiplier * comboMultiplier * bundleBonus * feverMult * rushMult * goldenMult));
 
             Money += reward;
             TotalEarned += reward;
+            LifetimeEarned += reward;
             TotalDeliveries += safeCount;
             _dpsWindow.Enqueue(new DeliverySample { Timestamp = Time.time, Reward = reward });
             _dpsWindowSum += reward;
@@ -404,7 +640,8 @@ namespace OneSecondDelivery.Core
 
             if (!isGolden && FeverAndRushManager.Instance != null)
             {
-                float charge = (wasBoosted ? 3.6f : 2.0f) + Mathf.Min(safeCount, 6) * 0.35f;
+                float charge = ((wasBoosted ? 3.2f : 1.8f) + Mathf.Min(safeCount, 6) * 0.3f)
+                    * (HasRebirthPerk(RebirthPerkId.TimeWarp) ? 2.0f : 1.0f);
                 FeverAndRushManager.Instance.AddFeverCharge(charge);
             }
 
@@ -445,6 +682,7 @@ namespace OneSecondDelivery.Core
             if (amount <= 0d) return;
             Money += amount;
             TotalEarned += amount;
+            LifetimeEarned += amount;
             _dpsWindow.Enqueue(new DeliverySample { Timestamp = Time.time, Reward = amount });
             _dpsWindowSum += amount;
             OnMoneyChanged?.Invoke(Money);
@@ -476,6 +714,12 @@ namespace OneSecondDelivery.Core
             SkillDefinition def = SkillDatabase.Get(id);
             if (def == null) return false;
             if ((int)HighestUnlockedPhase < (int)def.RequiredPhase) return false;
+
+            // 진엔딩(궤도 로켓)은 최소 6회 환생(성층권 허가증) 필수!
+            if (id == SkillId.UnlockOrbitalRocket && (RebirthCount < 6 || !HasRebirthPerk(RebirthPerkId.OrbitalClearance)))
+            {
+                return false;
+            }
 
             for (int i = 0; i < def.Prerequisites.Length; i++)
             {
@@ -518,7 +762,7 @@ namespace OneSecondDelivery.Core
             if (OnboardingStep < 3)
             {
                 OnboardingStep = 3;
-                PushToast("기본 조작 마스터! 이제 도시 진출을 향해 물류망을 키우세요!", config.mintPrimaryColor);
+                PushToast("기본 조작 마스터! 동네 업그레이드를 다지고 도시로 진출하세요!", config.mintPrimaryColor);
             }
 
             ProceduralAudioManager.Instance?.PlayUpgradeChime();
@@ -538,7 +782,7 @@ namespace OneSecondDelivery.Core
                     if (newLevel == 1)
                     {
                         ProceduralAudioManager.Instance?.PlayBicycleBell();
-                        PushToast("자전거 해금! 배달 속도 2.8배 상승!", config.mintPrimaryColor);
+                        PushToast("자전거 해금! 배달 속도 대폭 상승!", config.mintPrimaryColor);
                     }
                     break;
 
@@ -615,6 +859,15 @@ namespace OneSecondDelivery.Core
                 return (SkillId.UnlockOrbitalRocket, "전 세계 1초 배송 프로젝트 달성 완료!", 1d, 1d);
             }
 
+            if (RebirthCount < 6 && HighestUnlockedPhase >= GamePhase.City)
+            {
+                double req = GetNextRebirthRequirement();
+                if (TotalEarned >= req * 0.55d)
+                {
+                    return (SkillId.UnlockOrbitalRocket, $"환생 {RebirthCount + 1}/6 준비 (목표 ₩{NumberFormatter.FormatCompact(req)})", TotalEarned, req);
+                }
+            }
+
             SkillId nextMilestone = HighestUnlockedPhase switch
             {
                 GamePhase.Neighborhood => SkillId.UnlockPhase2City,
@@ -634,6 +887,7 @@ namespace OneSecondDelivery.Core
             {
                 money = Money,
                 totalEarned = TotalEarned,
+                lifetimeEarned = LifetimeEarned,
                 totalDeliveries = TotalDeliveries,
                 maxCombo = MaxCombo,
                 elapsedPlayTime = ElapsedPlayTime,
@@ -643,8 +897,21 @@ namespace OneSecondDelivery.Core
                 permanentDarkMode = PermanentDarkMode,
                 bgmVolume = ProceduralAudioManager.Instance != null ? ProceduralAudioManager.Instance.BgmVolume : 0.45f,
                 sfxVolume = ProceduralAudioManager.Instance != null ? ProceduralAudioManager.Instance.SfxVolume : 0.75f,
-                onboardingStep = OnboardingStep
+                onboardingStep = OnboardingStep,
+                rebirthCount = RebirthCount,
+                patentPoints = PatentPoints,
+                eventsCleared = EventsCleared,
+                activePolicy = (int)ActivePolicy
             };
+
+            foreach (RebirthPerkId perk in _unlockedPerks)
+            {
+                data.unlockedPerks.Add((int)perk);
+            }
+            for (int i = 0; i < _landmarkLevels.Length; i++)
+            {
+                data.landmarkLevels.Add(_landmarkLevels[i]);
+            }
 
             foreach (var kv in _skillLevels)
             {
@@ -678,6 +945,7 @@ namespace OneSecondDelivery.Core
             ResetRuntimeState(keepTitleOpen: false);
             Money = data.money;
             TotalEarned = data.totalEarned;
+            LifetimeEarned = data.lifetimeEarned;
             TotalDeliveries = data.totalDeliveries;
             MaxCombo = data.maxCombo;
             ElapsedPlayTime = data.elapsedPlayTime;
@@ -686,6 +954,28 @@ namespace OneSecondDelivery.Core
             IsFastMode = data.fastMode;
             PermanentDarkMode = data.permanentDarkMode;
             OnboardingStep = Mathf.Clamp(data.onboardingStep, 0, 3);
+
+            RebirthCount = data.rebirthCount;
+            PatentPoints = data.patentPoints;
+            EventsCleared = data.eventsCleared;
+            ActivePolicy = (LogisticsPolicy)Mathf.Clamp(data.activePolicy, 0, 3);
+
+            _unlockedPerks.Clear();
+            if (data.unlockedPerks != null)
+            {
+                for (int i = 0; i < data.unlockedPerks.Count; i++)
+                {
+                    _unlockedPerks.Add((RebirthPerkId)data.unlockedPerks[i]);
+                }
+            }
+
+            if (data.landmarkLevels != null)
+            {
+                for (int i = 0; i < Mathf.Min(4, data.landmarkLevels.Count); i++)
+                {
+                    _landmarkLevels[i] = data.landmarkLevels[i];
+                }
+            }
 
             if (data.skills != null)
             {
