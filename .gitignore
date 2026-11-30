@@ -2,12 +2,16 @@
 [Ll]ibrary/
 [Tt]emp/
 [Oo]bj/
-[Bb]uild/
+/[Bb]uild/
 [Bb]uilds/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
 [Mm]emoryCaptures/
 [Rr]ecordings/
+
+# WebGL build output under docs/ is published to GitHub Pages
+!docs/Build/
+!docs/Build/**
 
 # Asset meta & cache
 *.pidb.meta
