@@ -1286,10 +1286,17 @@ namespace OneSecondDelivery.UI
             UIStyleKit.StretchFull(_contractChipText.GetComponent<RectTransform>());
         }
 
+        private float _progressionStripTimer;
+
         private void UpdateProgressionStrip()
         {
             GameManager gm = GameManager.Instance;
             if (gm == null) return;
+
+            // 매 프레임 문자열 할당을 피하려고 5Hz로만 갱신한다 (WebGL GC 스파이크 방지).
+            _progressionStripTimer -= Time.unscaledDeltaTime;
+            if (_progressionStripTimer > 0f) return;
+            _progressionStripTimer = 0.2f;
 
             PlayerStateForActives(gm, out string[] states, out float[] ratios, out Color[] colors);
             for (int i = 0; i < 4; i++)
