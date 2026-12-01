@@ -97,7 +97,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(0f, -540f),
                 Array.Empty<SkillId>(),
                 GamePhase.Neighborhood,
-                5, 180d, 2.8d));
+                5, 140d, 2.8d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockPhase2City,
@@ -358,7 +358,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(280f, -540f),
                 Array.Empty<SkillId>(),
                 GamePhase.Neighborhood,
-                8, 60d, 1.85d));
+                8, 55d, 1.85d));
 
             Register(new SkillDefinition(
                 SkillId.CityFleetExpand,
@@ -480,7 +480,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(-280f, -400f),
                 Array.Empty<SkillId>(),
                 GamePhase.Neighborhood,
-                5, 130d, 2.3d));
+                5, 120d, 2.3d));
 
             Register(new SkillDefinition(
                 SkillId.PremiumPricing,
@@ -529,7 +529,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(460f, -520f),
                 new[] { SkillId.AuraRadiusUpgrade },
                 GamePhase.Neighborhood,
-                2, 1800d, 3.2d));
+                2, 650d, 3.2d));
 
             Register(new SkillDefinition(
                 SkillId.TrafficHack,

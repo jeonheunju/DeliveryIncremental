@@ -85,6 +85,14 @@ namespace OneSecondDelivery.Bootstrap
 
             var titleAndEnding = GetOrCreateChildComponent<TitleAndEndingUIController>("TitleAndEndingUI");
             titleAndEnding.Initialize(config);
+
+            // 한글 동적 폰트 아틀라스 깨짐(A5) 방지: UI 생성이 끝난 뒤 한 번에 예열하고
+            // 아틀라스가 재구축되면 모든 텍스트 메시를 다시 만든다.
+            var fontGuard = GetOrCreateChildComponent<FontAtlasGuard>("FontAtlasGuard");
+            fontGuard.Initialize();
+
+            // WebGL: 부팅 시에도 IndexedDB 동기화를 한 번 걸어 저장소 상태를 확정한다.
+            SaveLoadManager.SyncFileSystem();
         }
 
         private GameConfig ResolveConfig()
@@ -126,8 +134,11 @@ namespace OneSecondDelivery.Bootstrap
 #if UNITY_WEBGL && !UNITY_EDITOR
             // WebGL 환경에서 Post-Processing으로 인한 3D 뷰포트 블랙스크린 방지
             urpCam.renderPostProcessing = false;
+            // 톤매핑이 없는 경로에서는 HDR 클리핑이 곧 '새하얀 월드'가 되므로 LDR로 고정한다.
+            cam.allowHDR = false;
 #else
             urpCam.renderPostProcessing = true;
+            cam.allowHDR = true;
 #endif
 
             return cam;
@@ -154,15 +165,20 @@ namespace OneSecondDelivery.Bootstrap
             }
 
             dirLight.transform.rotation = Quaternion.Euler(52f, -32f, 0f);
-            dirLight.color = new Color(1f, 0.98f, 0.95f, 1f);
-            dirLight.intensity = Application.platform == RuntimePlatform.WebGLPlayer ? 0.78f : 0.94f;
+            dirLight.color = new Color(1f, 0.98f, 0.94f, 1f);
+            // 과노출(E1) 수정: ambient(0.74/0.65/0.52)+directional(0.78) 합이 1을 크게 넘어
+            // 지면 #C9D6C3·도로 #354052가 하이라이트로 날아갔다. 총 조도를 1 근처로 낮춘다.
+            dirLight.intensity = Application.platform == RuntimePlatform.WebGLPlayer ? 0.82f : 0.92f;
             dirLight.shadows = LightShadows.Soft;
-            dirLight.shadowStrength = 0.56f;
+            dirLight.shadowStrength = 0.72f;
+            dirLight.shadowBias = 0.04f;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.74f, 0.79f, 0.85f, 1f);
-            RenderSettings.ambientEquatorColor = new Color(0.65f, 0.70f, 0.76f, 1f);
-            RenderSettings.ambientGroundColor = new Color(0.52f, 0.56f, 0.62f, 1f);
+            RenderSettings.ambientSkyColor = new Color(0.34f, 0.38f, 0.45f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(0.30f, 0.33f, 0.39f, 1f);
+            RenderSettings.ambientGroundColor = new Color(0.24f, 0.26f, 0.31f, 1f);
+            RenderSettings.ambientIntensity = 1f;
+            RenderSettings.fog = false;
             return dirLight;
         }
 
@@ -189,9 +205,9 @@ namespace OneSecondDelivery.Bootstrap
                 bloom = runtimeProfile.Add<Bloom>(true);
             }
             bloom.active = true;
-            bloom.threshold.Override(0.95f);
-            bloom.intensity.Override(0.30f);
-            bloom.scatter.Override(0.62f);
+            bloom.threshold.Override(1.10f);
+            bloom.intensity.Override(0.16f);
+            bloom.scatter.Override(0.60f);
 
             if (!runtimeProfile.TryGet(out Vignette vignette))
             {

@@ -1,3 +1,4 @@
+using System.Collections;
 using OneSecondDelivery.Core;
 using OneSecondDelivery.Interaction;
 using OneSecondDelivery.Map;
@@ -41,6 +42,18 @@ namespace OneSecondDelivery.UI
             }
 
             RefreshTitleButtons();
+            // WebGL은 IndexedDB 마운트가 비동기라 첫 프레임에는 파일이 없어 보일 수 있다.
+            // 몇 프레임에 걸쳐 '이어서 배달하기' 노출 여부를 다시 확인한다(A1 해결안 ③).
+            StartCoroutine(RecheckSaveFileRoutine());
+        }
+
+        private IEnumerator RecheckSaveFileRoutine()
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                yield return null;
+                RefreshTitleButtons();
+            }
         }
 
         private void OnDestroy()
@@ -193,7 +206,8 @@ namespace OneSecondDelivery.UI
             sr.offsetMax = Vector2.zero;
 
             // 이어하기
-            var contGo = UIStyleKit.CreateElevatedCard("ContinueBtn", card.transform, _roundedSprite, _config.phase4BlueColor, new Color(1f, 1f, 1f, 0.25f), _config.uiShadowColor, out Image contBody, out _);
+            // 배경과 구분되도록 밝은 블루 + 흰 테두리(A1/B3: 존재를 알아보지 못하던 버튼)
+            var contGo = UIStyleKit.CreateElevatedCard("ContinueBtn", card.transform, _roundedSprite, new Color(0.17f, 0.55f, 0.95f, 1f), new Color(1f, 1f, 1f, 0.85f), _config.uiShadowColor, out Image contBody, out _);
             var cr = contGo.GetComponent<RectTransform>();
             cr.anchorMin = new Vector2(0.14f, 0f);
             cr.anchorMax = new Vector2(0.86f, 0f);
@@ -211,7 +225,7 @@ namespace OneSecondDelivery.UI
                 }
             });
             var contTxt = UIStyleKit.CreateText("Txt", contGo.transform, 18, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-            contTxt.text = "이어서 배달하기";
+            contTxt.text = "▶ 이어서 배달하기";
             UIStyleKit.StretchFull(contTxt.GetComponent<RectTransform>());
 
             // 새 게임 시작

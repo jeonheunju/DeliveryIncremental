@@ -47,8 +47,12 @@ namespace OneSecondDelivery.UI
 
         public bool IsOpen => _isOpen;
 
+        /// <summary>HUD/독에서 [M] 메타 버튼을 누를 수 있도록 노출하는 싱글턴 참조.</summary>
+        public static ProgressionUIController Instance { get; private set; }
+
         public void Initialize(GameConfig config)
         {
+            Instance = this;
             _config = config;
             _roundedSprite = ProceduralVisuals.CreateRoundedSprite(96, 64, 18);
             BuildUI();
@@ -80,6 +84,12 @@ namespace OneSecondDelivery.UI
 
         public void Toggle(bool open)
         {
+            if (open && GameManager.Instance != null)
+            {
+                // 스킬 트리와 동시에 열리지 않게 상호 배타 처리(A2 해결안 ③)
+                if (GameManager.Instance.IsSkillTreeOpen) GameManager.Instance.SetSkillTreeOpen(false);
+            }
+
             _isOpen = open;
             _root.SetActive(open);
             if (open) Refresh();

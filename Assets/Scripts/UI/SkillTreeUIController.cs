@@ -84,6 +84,11 @@ namespace OneSecondDelivery.UI
         private Text _tipCostText;
         private SkillId? _hoveredSkill;
 
+        // 구매 2단계 확인 & 자동 fit
+        private SkillId? _armedSkill;
+        private float _armedUntil;
+        private float _fitScale = 0.92f;
+
         public void Initialize(GameConfig config)
         {
             _config = config;
@@ -129,6 +134,13 @@ namespace OneSecondDelivery.UI
             if (_rootCanvasObj != null && _rootCanvasObj.activeSelf)
             {
                 PulseAffordableNodes();
+                if (_tooltipPanel != null && _tooltipPanel.activeSelf) FollowCursor();
+
+                if (_armedSkill.HasValue && Time.unscaledTime > _armedUntil)
+                {
+                    _armedSkill = null;
+                    RefreshAll();
+                }
             }
         }
 
@@ -138,6 +150,7 @@ namespace OneSecondDelivery.UI
             _rootCanvasObj.SetActive(open);
             if (open)
             {
+                FitToViewport();
                 CenterOnRecommendedRegion();
                 RefreshAll();
             }
@@ -153,6 +166,41 @@ namespace OneSecondDelivery.UI
             if (_hoveredSkill == id) ShowTooltip(id);
         }
 
+        /// <summary>
+        /// 뷰포트 대비 트리 전체가 화면에 들어오는 배율을 계산한다.
+        /// (B7: 열자마자 노드가 사방으로 잘리던 문제)
+        /// </summary>
+        private void FitToViewport()
+        {
+            if (_graphContainer == null || _rootCanvasObj == null) return;
+
+            var canvasRect = _rootCanvasObj.transform as RectTransform;
+            float viewW = canvasRect != null ? canvasRect.rect.width : 1920f;
+            float viewH = canvasRect != null ? canvasRect.rect.height : 1080f;
+
+            // 헤더(74) 아래 영역만 사용한다.
+            float usableW = Mathf.Max(320f, viewW - 48f);
+            float usableH = Mathf.Max(320f, viewH - 74f - 148f);
+
+            // 노드 실제 분포: x -960..960, y -640..1080 (+ 노드 카드 여백)
+            const float graphW = 2200f;
+            const float graphH = 1900f;
+
+            float fit = Mathf.Min(usableW / graphW, usableH / graphH);
+            // 너무 작아지면 글자를 읽을 수 없으므로 하한을 둔다(대신 '전체 보기' 버튼으로 정확히 맞춤).
+            _fitScale = Mathf.Clamp(fit, 0.42f, 1.0f);
+        }
+
+        private void ShowWholeTree()
+        {
+            FitToViewport();
+            if (_graphContainer == null) return;
+            _graphContainer.localScale = Vector3.one * _fitScale;
+            // 노드 무게중심(y -640..1080 → 중앙 220)으로 이동
+            _graphContainer.anchoredPosition = new Vector2(0f, 220f * _fitScale - 40f);
+            HideTooltip();
+        }
+
         private void CenterOnRecommendedRegion()
         {
             if (_graphContainer == null || GameManager.Instance == null) return;
@@ -165,8 +213,37 @@ namespace OneSecondDelivery.UI
                 GamePhase.Continental => -520f,
                 _ => -560f
             };
-            _graphContainer.anchoredPosition = new Vector2(0f, targetY);
-            _graphContainer.localScale = Vector3.one * 0.92f;
+            float scale = Mathf.Max(_fitScale, 0.62f);
+            _graphContainer.anchoredPosition = new Vector2(0f, targetY * scale);
+            _graphContainer.localScale = Vector3.one * scale;
+        }
+
+        /// <summary>툴팁이 커서를 따라다니되 화면 밖으로 나가지 않게 클램프한다(B8).</summary>
+        private void FollowCursor()
+        {
+            if (_tooltipPanel == null || _rootCanvasObj == null) return;
+            var canvasRect = _rootCanvasObj.transform as RectTransform;
+            if (canvasRect == null) return;
+
+            Vector2 screen = InputAdapter.GetMouseScreenPosition();
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen, null, out Vector2 local)) return;
+
+            Rect cr = canvasRect.rect;
+            var tipRect = _tooltipPanel.GetComponent<RectTransform>();
+            Vector2 size = tipRect.rect.size;
+
+            float x = local.x + 22f;
+            float y = local.y - 22f;
+            float maxX = cr.xMax - size.x - 10f;
+            float minX = cr.xMin + 10f;
+            float maxY = cr.yMax - 10f;
+            float minY = cr.yMin + size.y + 10f;
+
+            if (x > maxX) x = local.x - size.x - 22f;
+            x = Mathf.Clamp(x, minX, Mathf.Max(minX, maxX));
+            y = Mathf.Clamp(y, minY, Mathf.Max(minY, maxY));
+
+            tipRect.anchoredPosition = new Vector2(x, y);
         }
 
         private void RefreshAll()
@@ -194,7 +271,10 @@ namespace OneSecondDelivery.UI
                     ? $"{GameManager.GetPhaseLabel(def.RequiredPhase)} 필요"
                     : "선행: " + BuildMissingPrerequisiteLabel(gm, def);
                 view.LevelText.text = maxed ? "MAX" : $"{lvl}/{def.MaxLevel}";
-                view.CostText.text = maxed ? "완료" : (prereqOk ? NumberFormatter.FormatMoney(gm.GetSkillCost(def.Id)) : lockLabel);
+                bool armed = _armedSkill.HasValue && _armedSkill.Value == def.Id && Time.unscaledTime <= _armedUntil;
+                view.CostText.text = maxed
+                    ? "완료"
+                    : (armed ? "한 번 더 클릭!" : (prereqOk ? NumberFormatter.FormatMoney(gm.GetSkillCost(def.Id)) : lockLabel));
                 view.LevelFill.fillAmount = (float)lvl / def.MaxLevel;
                 view.LevelFill.color = branchColor;
                 view.Button.interactable = canBuy;
@@ -294,6 +374,7 @@ namespace OneSecondDelivery.UI
             if (def == null || gm == null || _tooltipPanel == null) return;
 
             _tooltipPanel.SetActive(true);
+            FollowCursor();
             Color c = GetBranchColor(def);
             _tipIcon.sprite = ProceduralIconFactory.GetIcon(def.Icon);
             _tipIcon.color = c;
@@ -429,10 +510,10 @@ namespace OneSecondDelivery.UI
             CreateZoneChip(parent, "AUTOMATION & RULES · 자동화/규칙파괴", new Vector2(-430f, -620f), _config.phase2OrangeColor);
             CreateZoneChip(parent, "FLEET EXPANSION · 물량/편대 증설", new Vector2(430f, -620f), _config.phase3RedColor);
             CreateZoneChip(parent, "ACTIVE CURSOR · 오라/스윕/VIP", new Vector2(620f, -245f), _config.boostedRouteLineColor, 250f);
-            CreateZoneChip(parent, "ECONOMY & FEVER · 단가/피버 폭주", new Vector2(-460f, 540f), _config.phase4GoldColor);
+            CreateZoneChip(parent, "ECONOMY & FEVER · 단가/피버 폭주", new Vector2(-520f, 620f), _config.phase4GoldColor);
             CreateZoneChip(parent, "SERVICE CONTRACTS · 정비 계약(Lv.4~5 잠금)", new Vector2(-760f, -720f), _config.phase3RedColor, 330f);
-            CreateZoneChip(parent, "PERMITS · 중간 허가 5종", new Vector2(760f, -720f), _config.phase2OrangeColor, 290f);
-            CreateZoneChip(parent, "ECONOMY DEEP · 경제 심화 5종", new Vector2(-960f, -720f), _config.phase4GoldColor, 300f);
+            CreateZoneChip(parent, "PERMITS · 중간 허가 5종", new Vector2(760f, -800f), _config.phase2OrangeColor, 290f);
+            CreateZoneChip(parent, "ECONOMY DEEP · 경제 심화 5종", new Vector2(-1150f, -800f), _config.phase4GoldColor, 300f);
             CreateZoneChip(parent, "ACTIVE EVOLUTION · 액티브 4종", new Vector2(960f, -600f), _config.boostedRouteLineColor, 300f);
             CreateZoneChip(parent, "METRO 2.5 · 수도권", new Vector2(-320f, 820f), _config.metroCyanColor, 260f);
             CreateZoneChip(parent, "CONTINENTAL 3.5 · 대륙", new Vector2(320f, 820f), _config.continentalPurpleColor, 260f);
@@ -552,7 +633,7 @@ namespace OneSecondDelivery.UI
 
             var btn = cardGo.AddComponent<Button>();
             btn.targetGraphic = innerBg;
-            btn.onClick.AddListener(() => GameManager.Instance?.TryPurchaseSkill(def.Id));
+            btn.onClick.AddListener(() => HandleNodeClick(def));
             var juice = cardGo.AddComponent<UIButtonJuice>();
 
             var hover = cardGo.AddComponent<SkillNodeHoverRelay>();
@@ -574,6 +655,53 @@ namespace OneSecondDelivery.UI
                 CostText = cost,
                 LevelText = level
             };
+        }
+
+        /// <summary>
+        /// 노드 클릭 처리: 잔액 부족/선행 미충족은 토스트로 이유를 알려주고,
+        /// 고액(500 이상)은 한 번 더 눌러야 실제로 구매되게 한다(B9).
+        /// </summary>
+        private void HandleNodeClick(SkillDefinition def)
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null || def == null) return;
+
+            if (gm.IsSkillMaxed(def.Id))
+            {
+                gm.PushToast($"[{def.Title}] 이미 최대 레벨입니다.", _config.uiTextSecondary);
+                return;
+            }
+
+            if (!gm.CanPurchaseSkill(def.Id))
+            {
+                string reason;
+                if ((int)gm.HighestUnlockedPhase < (int)def.RequiredPhase)
+                    reason = $"{GameManager.GetPhaseLabel(def.RequiredPhase)} 진출 후 해금됩니다.";
+                else if (!gm.ArePrerequisitesMet(def.Id))
+                    reason = $"선행 필요: {BuildMissingPrerequisiteLabel(gm, def)}";
+                else if (!gm.IsGateContractSatisfied(def.Id))
+                    reason = gm.GetGateLockReason(def.Id);
+                else
+                    reason = $"잔액이 {NumberFormatter.FormatMoney(gm.GetSkillCost(def.Id) - gm.Money)} 부족합니다 (필요 {NumberFormatter.FormatMoney(gm.GetSkillCost(def.Id))}).";
+                gm.PushToast($"[{def.Title}] {reason}", _config.warningRedColor);
+                return;
+            }
+
+            double cost = gm.GetSkillCost(def.Id);
+            if (cost >= 500d && (!_armedSkill.HasValue || _armedSkill.Value != def.Id || Time.unscaledTime > _armedUntil))
+            {
+                _armedSkill = def.Id;
+                _armedUntil = Time.unscaledTime + 2.5f;
+                gm.PushToast($"[{def.Title}] {NumberFormatter.FormatMoney(cost)} — 한 번 더 클릭하면 구매합니다.", _config.phase4GoldColor);
+                RefreshAll();
+                return;
+            }
+
+            _armedSkill = null;
+            if (gm.TryPurchaseSkill(def.Id))
+            {
+                if (_hoveredSkill == def.Id) ShowTooltip(def.Id);
+            }
         }
 
         private void BuildHeaderBar(Transform parent)
@@ -608,8 +736,8 @@ namespace OneSecondDelivery.UI
             cbr.anchorMin = new Vector2(1f, 0.5f);
             cbr.anchorMax = new Vector2(1f, 0.5f);
             cbr.pivot = new Vector2(1f, 0.5f);
-            cbr.anchoredPosition = new Vector2(-180f, 0f);
-            cbr.sizeDelta = new Vector2(126f, 42f);
+            cbr.anchoredPosition = new Vector2(-316f, 0f);
+            cbr.sizeDelta = new Vector2(120f, 42f);
             var cBtn = centerBtnGo.AddComponent<Button>();
             cBtn.targetGraphic = cBody;
             cBtn.onClick.AddListener(CenterOnRecommendedRegion);
@@ -617,6 +745,22 @@ namespace OneSecondDelivery.UI
             var cbt = UIStyleKit.CreateText("Txt", centerBtnGo.transform, 14, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             cbt.text = "현재 위치로";
             UIStyleKit.StretchFull(cbt.GetComponent<RectTransform>());
+
+            // 전체 보기(자동 fit) 버튼
+            var fitBtnGo = UIStyleKit.CreateElevatedCard("FitBtn", header.transform, _roundedSprite, new Color(0.16f, 0.30f, 0.42f, 1f), _config.metroCyanColor, _config.uiShadowColor, out Image fBody, out _);
+            var fbr = fitBtnGo.GetComponent<RectTransform>();
+            fbr.anchorMin = new Vector2(1f, 0.5f);
+            fbr.anchorMax = new Vector2(1f, 0.5f);
+            fbr.pivot = new Vector2(1f, 0.5f);
+            fbr.anchoredPosition = new Vector2(-176f, 0f);
+            fbr.sizeDelta = new Vector2(132f, 42f);
+            var fBtn = fitBtnGo.AddComponent<Button>();
+            fBtn.targetGraphic = fBody;
+            fBtn.onClick.AddListener(ShowWholeTree);
+            fitBtnGo.AddComponent<UIButtonJuice>();
+            var fbt = UIStyleKit.CreateText("Txt", fitBtnGo.transform, 14, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            fbt.text = "전체 보기";
+            UIStyleKit.StretchFull(fbt.GetComponent<RectTransform>());
 
             var closeBtnGo = UIStyleKit.CreateElevatedCard("CloseBtn", header.transform, _roundedSprite, _config.warningRedColor, new Color(1f, 1f, 1f, 0.3f), _config.uiShadowColor, out Image clBody, out _);
             var clr = closeBtnGo.GetComponent<RectTransform>();
@@ -638,11 +782,12 @@ namespace OneSecondDelivery.UI
         {
             _tooltipPanel = UIStyleKit.CreateElevatedCard("SkillTooltip", parent, _roundedSprite, _config.uiGlassDark, _config.uiBorderLight, _config.uiShadowColor, out _, out _);
             var r = _tooltipPanel.GetComponent<RectTransform>();
-            r.anchorMin = new Vector2(1f, 0f);
-            r.anchorMax = new Vector2(1f, 0f);
-            r.pivot = new Vector2(1f, 0f);
-            r.anchoredPosition = new Vector2(-28f, 24f);
-            r.sizeDelta = new Vector2(440f, 190f);
+            // 커서를 따라다니는 플로팅 툴팁(좌상단 피벗) — B8
+            r.anchorMin = new Vector2(0.5f, 0.5f);
+            r.anchorMax = new Vector2(0.5f, 0.5f);
+            r.pivot = new Vector2(0f, 1f);
+            r.anchoredPosition = new Vector2(0f, 0f);
+            r.sizeDelta = new Vector2(420f, 196f);
 
             _tipIcon = UIStyleKit.CreateIconImage("TipIcon", _tooltipPanel.transform, SkillIconKind.Star, _config.mintPrimaryColor);
             var tir = _tipIcon.GetComponent<RectTransform>();

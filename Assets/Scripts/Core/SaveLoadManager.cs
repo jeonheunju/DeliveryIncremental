@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace OneSecondDelivery.Core
@@ -85,6 +86,30 @@ namespace OneSecondDelivery.Core
         public static string LegacyV2FilePath => Path.Combine(Application.persistentDataPath, LegacyV2FileName);
         public static string LegacyV1FilePath => Path.Combine(Application.persistentDataPath, LegacyV1FileName);
 
+        /// <summary>
+        /// WebGL: Application.persistentDataPath는 Emscripten IDBFS(IndexedDB)라서
+        /// 파일을 쓴 뒤 JS_FileSystem_Sync()로 실제 브라우저 저장소에 반영해야 한다.
+        /// 이 호출이 없으면 새로고침 시 세이브가 통째로 사라진다(치명 A1).
+        /// </summary>
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")]
+        private static extern void JS_FileSystem_Sync();
+#endif
+
+        public static void SyncFileSystem()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            try
+            {
+                JS_FileSystem_Sync();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SaveLoadManager] IndexedDB 동기화 실패: {ex.Message}");
+            }
+#endif
+        }
+
         public static bool HasSaveFile()
         {
             return File.Exists(SaveFilePath) || File.Exists(LegacyV2FilePath) || File.Exists(LegacyV1FilePath);
@@ -121,6 +146,11 @@ namespace OneSecondDelivery.Core
                 {
                     Debug.LogWarning($"[SaveLoadManager] 저장 실패: {inner.Message}");
                 }
+            }
+            finally
+            {
+                // 디스크(또는 WebGL IndexedDB)에 확실히 반영한다.
+                SyncFileSystem();
             }
         }
 
@@ -234,6 +264,10 @@ namespace OneSecondDelivery.Core
             catch (Exception ex)
             {
                 Debug.LogWarning($"[SaveLoadManager] 세이브 삭제 실패: {ex.Message}");
+            }
+            finally
+            {
+                SyncFileSystem();
             }
         }
     }

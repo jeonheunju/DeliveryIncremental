@@ -183,13 +183,13 @@ namespace OneSecondDelivery.Map
             {
                 bool isMain = c == mainCol;
                 float width = isMain ? config.mainAvenueWidth : config.alleyWidth;
-                CreateRoadStrip(roadsRoot, $"Road_V_{c}", new Vector3(xCoords[c], 0.008f, 0f), new Vector3(width, 0.016f, totalDepth + extraMargin), roadMat);
+                CreateRoadStrip(roadsRoot, $"Road_V_{c}", new Vector3(xCoords[c], 0.031f, 0f), new Vector3(width, 0.022f, totalDepth + extraMargin), roadMat);
 
                 if (isMain)
                 {
                     for (float z = -totalDepth * 0.5f - 6f; z <= totalDepth * 0.5f + 6f; z += 2.6f)
                     {
-                        CreateRoadStrip(roadsRoot, $"Dash_V_{z:F1}", new Vector3(xCoords[c], 0.020f, z), new Vector3(0.14f, 0.006f, 1.15f), markingMat);
+                        CreateRoadStrip(roadsRoot, $"Dash_V_{z:F1}", new Vector3(xCoords[c], 0.048f, z), new Vector3(0.14f, 0.006f, 1.15f), markingMat);
                     }
                 }
             }
@@ -198,13 +198,13 @@ namespace OneSecondDelivery.Map
             {
                 bool isMain = r == mainRow;
                 float width = isMain ? config.mainAvenueWidth : config.alleyWidth;
-                CreateRoadStrip(roadsRoot, $"Road_H_{r}", new Vector3(0f, 0.010f, zCoords[r]), new Vector3(totalWidth + extraMargin, 0.016f, width), roadMat);
+                CreateRoadStrip(roadsRoot, $"Road_H_{r}", new Vector3(0f, 0.036f, zCoords[r]), new Vector3(totalWidth + extraMargin, 0.022f, width), roadMat);
 
                 if (isMain)
                 {
                     for (float x = -totalWidth * 0.5f - 8f; x <= totalWidth * 0.5f + 8f; x += 2.6f)
                     {
-                        CreateRoadStrip(roadsRoot, $"Dash_H_{x:F1}", new Vector3(x, 0.022f, zCoords[r]), new Vector3(1.15f, 0.006f, 0.14f), markingMat);
+                        CreateRoadStrip(roadsRoot, $"Dash_H_{x:F1}", new Vector3(x, 0.052f, zCoords[r]), new Vector3(1.15f, 0.006f, 0.14f), markingMat);
                     }
                 }
             }
@@ -213,17 +213,17 @@ namespace OneSecondDelivery.Map
             for (int s = -2; s <= 2; s++)
             {
                 CreateRoadStrip(roadsRoot, $"Crosswalk_A_{s}",
-                    new Vector3(xCoords[mainCol] + s * 0.44f, 0.024f, zCoords[mainRow] + 1.65f),
+                    new Vector3(xCoords[mainCol] + s * 0.44f, 0.050f, zCoords[mainRow] + 1.65f),
                     new Vector3(0.20f, 0.006f, 0.80f), markingMat);
                 CreateRoadStrip(roadsRoot, $"Crosswalk_B_{s}",
-                    new Vector3(xCoords[mainCol] + 1.65f, 0.024f, zCoords[mainRow] + s * 0.44f),
+                    new Vector3(xCoords[mainCol] + 1.65f, 0.050f, zCoords[mainRow] + s * 0.44f),
                     new Vector3(0.80f, 0.006f, 0.20f), markingMat);
             }
 
-            CreateRoadNameLabel(roadsRoot, "잔다리로", new Vector3(xCoords[mainCol] - 0.55f, 0.03f, zCoords[mainRow] - 5.5f), vertical: true);
-            CreateRoadNameLabel(roadsRoot, "배달로 9길", new Vector3(xCoords[Mathf.Max(0, mainCol - 2)], 0.03f, zCoords[Mathf.Min(rows - 1, 2)] + 4.0f), vertical: true);
-            CreateRoadNameLabel(roadsRoot, "로켓대로", new Vector3(xCoords[mainCol] - 8.5f, 0.03f, zCoords[mainRow] + 0.55f), vertical: false);
-            CreateRoadNameLabel(roadsRoot, "번개길 5길", new Vector3(xCoords[Mathf.Min(cols - 1, mainCol + 1)], 0.03f, zCoords[Mathf.Min(rows - 1, 3)] - 3.6f), vertical: true);
+            CreateRoadNameLabel(roadsRoot, "잔다리로", new Vector3(xCoords[mainCol] - 0.55f, 0.056f, zCoords[mainRow] - 5.5f), vertical: true);
+            CreateRoadNameLabel(roadsRoot, "배달로 9길", new Vector3(xCoords[Mathf.Max(0, mainCol - 2)], 0.056f, zCoords[Mathf.Min(rows - 1, 2)] + 4.0f), vertical: true);
+            CreateRoadNameLabel(roadsRoot, "로켓대로", new Vector3(xCoords[mainCol] - 8.5f, 0.056f, zCoords[mainRow] + 0.55f), vertical: false);
+            CreateRoadNameLabel(roadsRoot, "번개길 5길", new Vector3(xCoords[Mathf.Min(cols - 1, mainCol + 1)], 0.056f, zCoords[Mathf.Min(rows - 1, 3)] - 3.6f), vertical: true);
         }
 
         private static void CreateRoadNameLabel(Transform parent, string roadName, Vector3 pos, bool vertical)
@@ -366,8 +366,8 @@ namespace OneSecondDelivery.Map
                             if (IsPointInsideAnyRect(new Vector2(cx, cz), reservedZones)) continue;
                             if (rng.NextDouble() < 0.08) continue;
 
-                            float w = subW * (float)(0.70 + rng.NextDouble() * 0.20);
-                            float d = subD * (float)(0.68 + rng.NextDouble() * 0.20);
+                            float w = subW * (float)(0.62 + rng.NextDouble() * 0.18);
+                            float d = subD * (float)(0.60 + rng.NextDouble() * 0.18);
                             float h = Mathf.Lerp(config.minBuildingHeight, config.maxBuildingHeight, (float)rng.NextDouble());
 
                             int colorIdx = rng.Next(config.buildingColors.Length);
@@ -479,7 +479,7 @@ namespace OneSecondDelivery.Map
             var park = GameObject.CreatePrimitive(PrimitiveType.Cube);
             park.name = "ParkPatch";
             park.transform.SetParent(parent, false);
-            park.transform.position = new Vector3(blockRect.center.x, 0.015f, blockRect.center.y);
+            park.transform.position = new Vector3(blockRect.center.x, 0.024f, blockRect.center.y);
             park.transform.localScale = new Vector3(blockRect.width, 0.03f, blockRect.height);
             Destroy(park.GetComponent<Collider>());
             park.GetComponent<MeshRenderer>().sharedMaterial =
@@ -488,7 +488,7 @@ namespace OneSecondDelivery.Map
             var pond = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             pond.name = "ParkPond";
             pond.transform.SetParent(parent, false);
-            pond.transform.position = new Vector3(blockRect.center.x, 0.025f, blockRect.center.y);
+            pond.transform.position = new Vector3(blockRect.center.x, 0.040f, blockRect.center.y);
             pond.transform.localScale = new Vector3(blockRect.width * 0.44f, 0.02f, blockRect.height * 0.38f);
             Destroy(pond.GetComponent<Collider>());
             pond.GetComponent<MeshRenderer>().sharedMaterial =
@@ -497,7 +497,7 @@ namespace OneSecondDelivery.Map
             var deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
             deck.name = "ParkBridgeDeck";
             deck.transform.SetParent(parent, false);
-            deck.transform.position = new Vector3(blockRect.center.x, 0.055f, blockRect.center.y);
+            deck.transform.position = new Vector3(blockRect.center.x, 0.070f, blockRect.center.y);
             deck.transform.localScale = new Vector3(blockRect.width * 0.52f, 0.04f, 0.55f);
             Destroy(deck.GetComponent<Collider>());
             deck.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(config.parcelBoxColor, 0.1f, true);

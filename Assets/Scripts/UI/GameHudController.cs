@@ -57,7 +57,18 @@ namespace OneSecondDelivery.UI
 
         private GameConfig _config;
         private Canvas _hudCanvas;
+        private Canvas _modalCanvas;
         private Sprite _roundedSprite;
+
+        // 하단 레이아웃(반응형 독/스트립) & 모달 전용 캔버스
+        private RectTransform _dockRect;
+        private GameObject _hintPanel;
+        private GameObject _stripRoot;
+        private Button _metaButton;
+        private Text _metaButtonSubText;
+        private Button _resetBtn;
+        private Text _resetBtnText;
+        private float _resetArmedUntil;
 
         // 좌상단 & 롤링 자금
         private Image _phaseBadgeBg;
@@ -166,7 +177,9 @@ namespace OneSecondDelivery.UI
         {
             if (_config == null || GameManager.Instance == null) return;
 
-            bool showHud = !GameManager.Instance.IsTitleOpen && !GameManager.Instance.IsEndingPlaying && !GameManager.Instance.IsSkillTreeOpen;
+            bool showHud = !GameManager.Instance.IsTitleOpen && !GameManager.Instance.IsEndingPlaying
+                           && !GameManager.Instance.IsSkillTreeOpen
+                           && (ProgressionUIController.Instance == null || !ProgressionUIController.Instance.IsOpen);
             if (_hudCanvas != null && _hudCanvas.gameObject.activeSelf != showHud)
             {
                 _hudCanvas.gameObject.SetActive(showHud);
@@ -174,12 +187,18 @@ namespace OneSecondDelivery.UI
 
             if (showHud)
             {
-                if (InputAdapter.GetKeyDown(KeyCode.R) && _rebirthModal != null)
+                bool modalOpen = IsAnyModalOpen();
+                // [R] / [G] 환생·전략 모달 토글 (v3.0: 라벨에 적힌 [G]까지 동작하도록)
+                if (!modalOpen || (_rebirthModal != null && _rebirthModal.activeSelf))
                 {
-                    _rebirthModal.SetActive(!_rebirthModal.activeSelf);
-                    RefreshRebirthModal();
+                    if (_rebirthModal != null && (InputAdapter.GetKeyDown(KeyCode.R) || InputAdapter.GetKeyDown(KeyCode.G)))
+                    {
+                        _rebirthModal.SetActive(!_rebirthModal.activeSelf);
+                        RefreshRebirthModal();
+                    }
                 }
-                if (_settingsModal != null && _settingsModal.activeSelf && InputAdapter.GetKeyDown(KeyCode.Escape))
+                if (_settingsModal != null && _settingsModal.activeSelf &&
+                    (InputAdapter.GetKeyDown(KeyCode.Escape) || InputAdapter.GetKeyDown(KeyCode.R)))
                 {
                     _settingsModal.SetActive(false);
                 }
@@ -482,13 +501,20 @@ namespace OneSecondDelivery.UI
                 string blackholeHint = gm.MagneticBlackholeLevel > 0 ? " | 우클릭 홀드: 블랙홀 흡입" : string.Empty;
                 _hintText.text = viewing switch
                 {
-                    GamePhase.Neighborhood => $"커서: 배달원 가속 오라 | 가게 상자 훑기: 강제 상차 | 좌클릭 홀드: 집어 던지기 | {panHint} | [TAB] 스킬 트리{blackholeHint}",
-                    GamePhase.City => $"점선 원 허브 클릭: 건설 | 허브→허브 드래그: 노선 연결 | 우클릭 2.5초 홀드: 특이점 붕괴 | [1~6] 시점 | [SPACE] 피버",
-                    GamePhase.Metro => $"수도권 10허브 — 전철·도로 노선을 이어 물량을 밀어내세요 | 허브 클릭: 거점 특화([M]) | {panHint}",
-                    GamePhase.National => $"도시↔도시 드래그: 철도/고속도로 연결 | 병목 도시 스윕 | {panHint} | [TAB] 스킬 트리{blackholeHint}",
-                    GamePhase.Continental => $"국제 열차·근해 항로 연결 | 허브 클릭: 거점 특화([M]) | {panHint}{blackholeHint}",
-                    _ => $"바다·하늘을 마우스로 그어 제트기류 생성! | {panHint}{blackholeHint} | 궤도 로켓 해금 시 1초 배송 엔딩!"
+                    GamePhase.Neighborhood => $"커서 오라 가속 · 상자 훑기 · 좌클릭 홀드: 집어 던지기 · {panHint} · [TAB] 스킬 · [M] 메타{blackholeHint}",
+                    GamePhase.City => $"허브 클릭: 건설 · 허브→허브 드래그: 노선 · [1~6] 시점 · [SPACE] 피버 · [G] 환생",
+                    GamePhase.Metro => $"수도권 허브를 전철·도로로 이어 물량 확보 · 허브 클릭: 거점 특화 · {panHint}",
+                    GamePhase.National => $"도시↔도시 드래그: 철도·고속도로 · {panHint} · [TAB] 스킬 · [M] 메타{blackholeHint}",
+                    GamePhase.Continental => $"국제 열차·근해 항로 연결 · 허브 클릭: 거점 특화([M]) · {panHint}{blackholeHint}",
+                    _ => $"마우스로 바다·하늘을 그어 제트기류 생성 · {panHint}{blackholeHint} · 궤도 로켓 = 1초 배송 엔딩"
                 };
+            }
+
+            if (_metaButtonSubText != null)
+            {
+                _metaButtonSubText.text = gm.HasChosenRoute
+                    ? $"{GameManager.GetRouteTitle(gm.ActiveRoute)} · 각인 {gm.EngravingPointsAvailable}pt"
+                    : $"루트 미선택 · 각인 {gm.EngravingPointsAvailable}pt";
             }
 
             if (_darkToggleText != null) _darkToggleText.text = gm.PermanentDarkMode ? "상시 다크모드: ON" : "상시 다크모드: OFF (피버 시 자동)";
@@ -521,7 +547,7 @@ namespace OneSecondDelivery.UI
 
             if (missing.Count == 0) return string.Empty;
             if (missing.Count <= 2) return string.Join(", ", missing);
-            return $"{missing[0]} 외 {missing.Count - 1}개";
+            return $"{missing[0]} 등 {missing.Count}개 스킬";
         }
 
         private void RefreshQuickSkillSlots(GameManager gm)
@@ -543,8 +569,16 @@ namespace OneSecondDelivery.UI
                     slot.IconImg.sprite = ProceduralIconFactory.GetIcon(def.Icon);
                     slot.IconImg.gameObject.SetActive(true);
                     slot.Title.text = def.MaxLevel > 1 ? $"{def.Title} ({lvl}/{def.MaxLevel})" : def.Title;
-                    slot.Desc.text = def.Tag;
                     slot.Cost.text = NumberFormatter.FormatMoney(cost);
+
+                    // 왜 아직 못 사는지 카드 안에서 바로 보여준다(D3: 무반응 방지)
+                    bool phaseOk = (int)gm.HighestUnlockedPhase >= (int)def.RequiredPhase;
+                    string lockReason = null;
+                    if (!phaseOk) lockReason = $"{GameManager.GetPhaseLabel(def.RequiredPhase)} 필요";
+                    else if (!gm.ArePrerequisitesMet(def.Id)) lockReason = "선행 스킬 필요";
+                    else if (!gm.IsGateContractSatisfied(def.Id)) lockReason = "Phase 계약 진행 필요";
+                    else if (gm.Money < cost) lockReason = $"잔액 {NumberFormatter.FormatMoney(cost - gm.Money)} 부족";
+                    slot.Desc.text = lockReason ?? def.Tag;
                     slot.LevelBarFill.fillAmount = (float)lvl / def.MaxLevel;
                     slot.Button.interactable = canBuy;
 
@@ -593,17 +627,14 @@ namespace OneSecondDelivery.UI
                 }
             }
 
+            // 슬롯 순서는 항상 고정: 코어 진화 우선 → 스킬 ID 오름차순.
+            // (예전에는 잔액에 따라 정렬해 같은 자리를 눌러도 다른 스킬이 사졌다 — B4)
             candidates.Sort((a, b) =>
             {
-                bool aCan = gm.Money >= gm.GetSkillCost(a.Id);
-                bool bCan = gm.Money >= gm.GetSkillCost(b.Id);
-                if (aCan != bCan) return bCan.CompareTo(aCan);
-
                 bool aCore = a.Branch == SkillBranch.CoreEvolution;
                 bool bCore = b.Branch == SkillBranch.CoreEvolution;
                 if (aCore != bCore) return bCore.CompareTo(aCore);
-
-                return gm.GetSkillCost(a.Id).CompareTo(gm.GetSkillCost(b.Id));
+                return ((int)a.Id).CompareTo((int)b.Id);
             });
 
             if (candidates.Count > maxCount) candidates.RemoveRange(maxCount, candidates.Count - maxCount);
@@ -684,8 +715,35 @@ namespace OneSecondDelivery.UI
             BuildBottomDock(canvasGo.transform);
             BuildProgressionStrip(canvasGo.transform);
             BuildToastContainer(canvasGo.transform);
-            BuildSettingsModal(canvasGo.transform);
-            BuildRebirthAndStrategyModal(canvasGo.transform);
+            BuildModalCanvas();
+            BuildSettingsModal(_modalCanvas.transform);
+            BuildRebirthAndStrategyModal(_modalCanvas.transform);
+        }
+
+        /// <summary>
+        /// 모달 전용 캔버스(sortingOrder 300). HUD 캔버스(50)와 분리해야
+        /// 딤 레이어 위로 상단 목표 카드·토스트가 비치는 문제(UI C4)가 사라진다.
+        /// </summary>
+        private void BuildModalCanvas()
+        {
+            var go = new GameObject("ModalCanvas");
+            go.transform.SetParent(transform, false);
+            _modalCanvas = go.AddComponent<Canvas>();
+            _modalCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _modalCanvas.sortingOrder = 300;
+
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            go.AddComponent<GraphicRaycaster>();
+        }
+
+        private bool IsAnyModalOpen()
+        {
+            if (_settingsModal != null && _settingsModal.activeSelf) return true;
+            if (_rebirthModal != null && _rebirthModal.activeSelf) return true;
+            return false;
         }
 
         private void BuildFeverEdgeOverlay(Transform parent)
@@ -706,8 +764,8 @@ namespace OneSecondDelivery.UI
             r.anchorMin = new Vector2(0f, 1f);
             r.anchorMax = new Vector2(0f, 1f);
             r.pivot = new Vector2(0f, 1f);
-            r.anchoredPosition = new Vector2(24f, -20f);
-            r.sizeDelta = new Vector2(515f, 130f);
+            r.anchoredPosition = new Vector2(22f, -18f);
+            r.sizeDelta = new Vector2(470f, 120f);
 
             var badgeGo = new GameObject("PhaseBadge");
             badgeGo.transform.SetParent(card.transform, false);
@@ -747,15 +805,15 @@ namespace OneSecondDelivery.UI
 
             _moneyText = UIStyleKit.CreateText("MoneyText", card.transform, 35, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
             var mr = _moneyText.GetComponent<RectTransform>();
-            mr.anchorMin = new Vector2(0f, 0.34f);
-            mr.anchorMax = new Vector2(0.75f, 0.72f);
+            mr.anchorMin = new Vector2(0f, 0.32f);
+            mr.anchorMax = new Vector2(0.78f, 0.70f);
             mr.offsetMin = new Vector2(58f, 0f);
             mr.offsetMax = Vector2.zero;
 
             _statsText = UIStyleKit.CreateText("StatsText", card.transform, 14, FontStyle.Normal, _config.uiTextSecondary, TextAnchor.MiddleLeft);
             var sr = _statsText.GetComponent<RectTransform>();
-            sr.anchorMin = new Vector2(0f, 0.06f);
-            sr.anchorMax = new Vector2(1f, 0.35f);
+            sr.anchorMin = new Vector2(0f, 0.04f);
+            sr.anchorMax = new Vector2(1f, 0.33f);
             sr.offsetMin = new Vector2(20f, 4f);
             sr.offsetMax = new Vector2(-14f, 0f);
 
@@ -783,8 +841,8 @@ namespace OneSecondDelivery.UI
             r.anchorMin = new Vector2(0f, 1f);
             r.anchorMax = new Vector2(0f, 1f);
             r.pivot = new Vector2(0f, 1f);
-            r.anchoredPosition = new Vector2(24f, -158f);
-            r.sizeDelta = new Vector2(515f, 44f);
+            r.anchoredPosition = new Vector2(22f, -146f);
+            r.sizeDelta = new Vector2(470f, 42f);
 
             var icon = UIStyleKit.CreateIconImage("Star", _onboardingCard.transform, SkillIconKind.Star, _config.mintPrimaryColor);
             var ir = icon.GetComponent<RectTransform>();
@@ -948,7 +1006,13 @@ namespace OneSecondDelivery.UI
             gr.sizeDelta = new Vector2(54f, 40f);
             var gearBtn = gearGo.AddComponent<Button>();
             gearBtn.targetGraphic = gearBg;
-            gearBtn.onClick.AddListener(() => { if (_settingsModal != null) _settingsModal.SetActive(!_settingsModal.activeSelf); });
+            gearBtn.onClick.AddListener(() =>
+            {
+                if (_settingsModal == null) return;
+                bool next = !_settingsModal.activeSelf;
+                _settingsModal.SetActive(next);
+                ResetSettingsConfirmState();
+            });
             gearGo.AddComponent<UIButtonJuice>();
             var gearIcon = UIStyleKit.CreateIconImage("GearIcon", gearGo.transform, SkillIconKind.Gear, Color.white);
             var gir = gearIcon.GetComponent<RectTransform>();
@@ -1003,31 +1067,40 @@ namespace OneSecondDelivery.UI
 
         private void BuildBottomDock(Transform parent)
         {
-            var hintPanel = UIStyleKit.CreateElevatedCard("ContextHint", parent, _roundedSprite, new Color(0.08f, 0.10f, 0.15f, 0.82f), _config.uiBorderLight, _config.uiShadowColor, out _, out _);
+            // 조작 힌트 바: 15px 2줄까지 들어가도록 높이·폭을 넓히고 독 위로 올린다.
+            var hintPanel = UIStyleKit.CreateElevatedCard("ContextHint", parent, _roundedSprite, new Color(0.08f, 0.10f, 0.15f, 0.86f), _config.uiBorderLight, _config.uiShadowColor, out _, out _);
+            _hintPanel = hintPanel;
             var hr = hintPanel.GetComponent<RectTransform>();
             hr.anchorMin = new Vector2(0.5f, 0f);
             hr.anchorMax = new Vector2(0.5f, 0f);
             hr.pivot = new Vector2(0.5f, 0f);
-            hr.anchoredPosition = new Vector2(0f, 140f);
-            hr.sizeDelta = new Vector2(960f, 34f);
-            _hintText = UIStyleKit.CreateText("Hint", hintPanel.transform, 13, FontStyle.Bold, new Color(0.86f, 0.91f, 0.96f, 1f), TextAnchor.MiddleCenter);
-            UIStyleKit.StretchFull(_hintText.GetComponent<RectTransform>());
+            hr.anchoredPosition = new Vector2(0f, 132f);
+            hr.sizeDelta = new Vector2(1180f, 40f);
+            _hintText = UIStyleKit.CreateText("Hint", hintPanel.transform, 15, FontStyle.Bold, new Color(0.88f, 0.93f, 0.97f, 1f), TextAnchor.MiddleCenter);
+            _hintText.verticalOverflow = VerticalWrapMode.Truncate;
+            var htr = _hintText.GetComponent<RectTransform>();
+            htr.anchorMin = Vector2.zero;
+            htr.anchorMax = Vector2.one;
+            htr.offsetMin = new Vector2(14f, 2f);
+            htr.offsetMax = new Vector2(-14f, -2f);
 
+            // 하단 독: 화면 폭 비율(6%~94%)로 늘어나 어떤 창 크기에서도 넘치지 않는다.
             var dock = UIStyleKit.CreateElevatedCard("BottomDock", parent, _roundedSprite, _config.uiGlassDark, _config.uiBorderLight, _config.uiShadowColor, out _, out _);
-            var dr = dock.GetComponent<RectTransform>();
-            dr.anchorMin = new Vector2(0.5f, 0f);
-            dr.anchorMax = new Vector2(0.5f, 0f);
-            dr.pivot = new Vector2(0.5f, 0f);
-            dr.anchoredPosition = new Vector2(0f, 18f);
-            dr.sizeDelta = new Vector2(1380f, 112f);
+            _dockRect = dock.GetComponent<RectTransform>();
+            _dockRect.anchorMin = new Vector2(0.06f, 0f);
+            _dockRect.anchorMax = new Vector2(0.94f, 0f);
+            _dockRect.pivot = new Vector2(0.5f, 0f);
+            _dockRect.anchoredPosition = new Vector2(0f, 16f);
+            _dockRect.sizeDelta = new Vector2(0f, 108f);
 
             var layout = dock.AddComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(14, 14, 12, 12);
-            layout.spacing = 12f;
+            layout.padding = new RectOffset(12, 12, 10, 10);
+            layout.spacing = 10f;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = true;
+            layout.childAlignment = TextAnchor.MiddleCenter;
 
             for (int i = 0; i < 3; i++)
             {
@@ -1036,7 +1109,8 @@ namespace OneSecondDelivery.UI
 
             var treeBtnGo = UIStyleKit.CreateElevatedCard("OpenSkillTreeBtn", dock.transform, _roundedSprite, _config.phase4PurpleColor, new Color(1f, 1f, 1f, 0.35f), _config.uiShadowColor, out Image treeBg, out _);
             var treeLe = treeBtnGo.AddComponent<LayoutElement>();
-            treeLe.flexibleWidth = 0.92f;
+            treeLe.flexibleWidth = 0.9f;
+            treeLe.minWidth = 168f;
             _skillTreeButton = treeBtnGo.AddComponent<Button>();
             _skillTreeButton.targetGraphic = treeBg;
             _skillTreeButton.onClick.AddListener(() =>
@@ -1050,26 +1124,26 @@ namespace OneSecondDelivery.UI
             tir.anchorMin = new Vector2(0f, 0.5f);
             tir.anchorMax = new Vector2(0f, 0.5f);
             tir.pivot = new Vector2(0f, 0.5f);
-            tir.anchoredPosition = new Vector2(16f, 0f);
-            tir.sizeDelta = new Vector2(34f, 34f);
+            tir.anchoredPosition = new Vector2(14f, 0f);
+            tir.sizeDelta = new Vector2(30f, 30f);
 
-            var treeTitle = UIStyleKit.CreateText("Title", treeBtnGo.transform, 17, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
+            var treeTitle = UIStyleKit.CreateText("Title", treeBtnGo.transform, 16, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
             treeTitle.verticalOverflow = VerticalWrapMode.Truncate;
             treeTitle.text = "[TAB] 스킬 트리";
             var ttr = treeTitle.GetComponent<RectTransform>();
-            ttr.anchorMin = new Vector2(0f, 0.44f);
-            ttr.anchorMax = new Vector2(1f, 0.90f);
-            ttr.offsetMin = new Vector2(60f, 0f);
-            ttr.offsetMax = new Vector2(-10f, 0f);
+            ttr.anchorMin = new Vector2(0f, 0.46f);
+            ttr.anchorMax = new Vector2(1f, 0.92f);
+            ttr.offsetMin = new Vector2(52f, 0f);
+            ttr.offsetMax = new Vector2(-8f, 0f);
 
             var treeSub = UIStyleKit.CreateText("Sub", treeBtnGo.transform, 12, FontStyle.Normal, new Color(0.92f, 0.88f, 1f, 1f), TextAnchor.MiddleLeft);
             treeSub.verticalOverflow = VerticalWrapMode.Truncate;
-            treeSub.text = "69개 노드 · 6단계 줌아웃 · [M] 메타";
+            treeSub.text = "69개 노드 · 6단계 줌아웃";
             var tsr = treeSub.GetComponent<RectTransform>();
             tsr.anchorMin = new Vector2(0f, 0.10f);
-            tsr.anchorMax = new Vector2(1f, 0.46f);
-            tsr.offsetMin = new Vector2(60f, 0f);
-            tsr.offsetMax = new Vector2(-10f, 0f);
+            tsr.anchorMax = new Vector2(1f, 0.48f);
+            tsr.offsetMin = new Vector2(52f, 0f);
+            tsr.offsetMax = new Vector2(-8f, 0f);
 
             _skillTreeBadgeObj = new GameObject("AffordableBadge");
             _skillTreeBadgeObj.transform.SetParent(treeBtnGo.transform, false);
@@ -1082,15 +1156,52 @@ namespace OneSecondDelivery.UI
             abr.anchorMax = new Vector2(1f, 1f);
             abr.pivot = new Vector2(0.75f, 0.75f);
             abr.anchoredPosition = Vector2.zero;
-            abr.sizeDelta = new Vector2(34f, 34f);
-            _skillTreeBadgeText = UIStyleKit.CreateText("Num", _skillTreeBadgeObj.transform, 16, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            abr.sizeDelta = new Vector2(30f, 30f);
+            _skillTreeBadgeText = UIStyleKit.CreateText("Num", _skillTreeBadgeObj.transform, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             UIStyleKit.StretchFull(_skillTreeBadgeText.GetComponent<RectTransform>());
             _skillTreeBadgeObj.SetActive(false);
 
-            // [R] 환생 · 특허 · 정책 버튼
+            // [M] 메타 · 특화 루트 · 각인 · 계약 사다리 (키보드 없이도 열 수 있게 독에 상시 노출)
+            var metaGo = UIStyleKit.CreateElevatedCard("OpenMetaBtn", dock.transform, _roundedSprite, new Color(0.13f, 0.26f, 0.34f, 0.98f), _config.metroCyanColor, _config.uiShadowColor, out Image metaBg, out _);
+            var metaLe = metaGo.AddComponent<LayoutElement>();
+            metaLe.flexibleWidth = 0.72f;
+            metaLe.minWidth = 138f;
+            _metaButton = metaGo.AddComponent<Button>();
+            _metaButton.targetGraphic = metaBg;
+            _metaButton.onClick.AddListener(() => ProgressionUIController.Instance?.Toggle());
+            metaGo.AddComponent<UIButtonJuice>();
+
+            var metaIcon = UIStyleKit.CreateIconImage("MetaIcon", metaGo.transform, SkillIconKind.Metro, _config.metroCyanColor);
+            var mir = metaIcon.GetComponent<RectTransform>();
+            mir.anchorMin = new Vector2(0f, 0.5f);
+            mir.anchorMax = new Vector2(0f, 0.5f);
+            mir.pivot = new Vector2(0f, 0.5f);
+            mir.anchoredPosition = new Vector2(12f, 0f);
+            mir.sizeDelta = new Vector2(28f, 28f);
+
+            var metaTitle = UIStyleKit.CreateText("Title", metaGo.transform, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
+            metaTitle.verticalOverflow = VerticalWrapMode.Truncate;
+            metaTitle.text = "[M] 메타";
+            var mtr = metaTitle.GetComponent<RectTransform>();
+            mtr.anchorMin = new Vector2(0f, 0.46f);
+            mtr.anchorMax = new Vector2(1f, 0.92f);
+            mtr.offsetMin = new Vector2(46f, 0f);
+            mtr.offsetMax = new Vector2(-6f, 0f);
+
+            _metaButtonSubText = UIStyleKit.CreateText("Sub", metaGo.transform, 11, FontStyle.Normal, new Color(0.86f, 0.94f, 1f, 1f), TextAnchor.MiddleLeft);
+            _metaButtonSubText.verticalOverflow = VerticalWrapMode.Truncate;
+            _metaButtonSubText.text = "루트 · 각인";
+            var msr = _metaButtonSubText.GetComponent<RectTransform>();
+            msr.anchorMin = new Vector2(0f, 0.10f);
+            msr.anchorMax = new Vector2(1f, 0.48f);
+            msr.offsetMin = new Vector2(46f, 0f);
+            msr.offsetMax = new Vector2(-6f, 0f);
+
+            // [R]/[G] 환생 · 특허 · 정책 버튼
             var rebirthGo = UIStyleKit.CreateElevatedCard("OpenRebirthBtn", dock.transform, _roundedSprite, new Color(0.16f, 0.22f, 0.34f, 0.98f), _config.phase4GoldColor, _config.uiShadowColor, out Image rbBg, out _);
             var rbLe = rebirthGo.AddComponent<LayoutElement>();
-            rbLe.flexibleWidth = 0.85f;
+            rbLe.flexibleWidth = 0.82f;
+            rbLe.minWidth = 158f;
             var rbBtn = rebirthGo.AddComponent<Button>();
             rbBtn.targetGraphic = rbBg;
             rbBtn.onClick.AddListener(() =>
@@ -1108,26 +1219,26 @@ namespace OneSecondDelivery.UI
             rir.anchorMin = new Vector2(0f, 0.5f);
             rir.anchorMax = new Vector2(0f, 0.5f);
             rir.pivot = new Vector2(0f, 0.5f);
-            rir.anchoredPosition = new Vector2(14f, 0f);
-            rir.sizeDelta = new Vector2(32f, 32f);
+            rir.anchoredPosition = new Vector2(12f, 0f);
+            rir.sizeDelta = new Vector2(30f, 30f);
 
-            var rbTitle = UIStyleKit.CreateText("Title", rebirthGo.transform, 16, FontStyle.Bold, _config.phase4GoldColor, TextAnchor.MiddleLeft);
+            var rbTitle = UIStyleKit.CreateText("Title", rebirthGo.transform, 15, FontStyle.Bold, _config.phase4GoldColor, TextAnchor.MiddleLeft);
             rbTitle.verticalOverflow = VerticalWrapMode.Truncate;
-            rbTitle.text = "[R] 환생 · 전략";
+            rbTitle.text = "[R] 환생·전략";
             var rtr = rbTitle.GetComponent<RectTransform>();
-            rtr.anchorMin = new Vector2(0f, 0.44f);
-            rtr.anchorMax = new Vector2(1f, 0.90f);
-            rtr.offsetMin = new Vector2(54f, 0f);
-            rtr.offsetMax = new Vector2(-10f, 0f);
+            rtr.anchorMin = new Vector2(0f, 0.46f);
+            rtr.anchorMax = new Vector2(1f, 0.92f);
+            rtr.offsetMin = new Vector2(48f, 0f);
+            rtr.offsetMax = new Vector2(-6f, 0f);
 
-            _rebirthBtnSubText = UIStyleKit.CreateText("Sub", rebirthGo.transform, 12, FontStyle.Normal, Color.white, TextAnchor.MiddleLeft);
+            _rebirthBtnSubText = UIStyleKit.CreateText("Sub", rebirthGo.transform, 11, FontStyle.Normal, Color.white, TextAnchor.MiddleLeft);
             _rebirthBtnSubText.verticalOverflow = VerticalWrapMode.Truncate;
-            _rebirthBtnSubText.text = "환생 0/6 · 루트 · 각인 · 계약";
+            _rebirthBtnSubText.text = "환생 0/6 · 계약";
             var rsr = _rebirthBtnSubText.GetComponent<RectTransform>();
             rsr.anchorMin = new Vector2(0f, 0.10f);
-            rsr.anchorMax = new Vector2(1f, 0.46f);
-            rsr.offsetMin = new Vector2(54f, 0f);
-            rsr.offsetMax = new Vector2(-10f, 0f);
+            rsr.anchorMax = new Vector2(1f, 0.48f);
+            rsr.offsetMin = new Vector2(48f, 0f);
+            rsr.offsetMax = new Vector2(-6f, 0f);
         }
 
         private QuickSkillSlot CreateQuickSkillSlot(Transform parent, int index)
@@ -1204,7 +1315,14 @@ namespace OneSecondDelivery.UI
                 Desc = desc,
                 Cost = cost
             };
-            btn.onClick.AddListener(() => { if (slot.HasSkill) GameManager.Instance?.TryPurchaseSkill(slot.CurrentSkillId); });
+            btn.onClick.AddListener(() =>
+            {
+                if (!slot.HasSkill || GameManager.Instance == null) return;
+                if (!GameManager.Instance.TryPurchaseSkill(slot.CurrentSkillId))
+                {
+                    PushSlotLockToast(slot.CurrentSkillId);
+                }
+            });
             return slot;
         }
 
@@ -1218,8 +1336,9 @@ namespace OneSecondDelivery.UI
             sr.anchorMin = new Vector2(0f, 0f);
             sr.anchorMax = new Vector2(0f, 0f);
             sr.pivot = new Vector2(0f, 0f);
-            sr.anchoredPosition = new Vector2(24f, 18f);
-            sr.sizeDelta = new Vector2(430f, 96f);
+            sr.anchoredPosition = new Vector2(22f, 182f);
+            sr.sizeDelta = new Vector2(430f, 70f);
+            _stripRoot = strip;
 
             string[] names = { "집어 던지기", "특이점 붕괴", "피버 체인", "브랜드 팬덤" };
             for (int i = 0; i < 4; i++)
@@ -1231,7 +1350,7 @@ namespace OneSecondDelivery.UI
                 cr.anchorMax = new Vector2(0f, 1f);
                 cr.pivot = new Vector2(0f, 1f);
                 cr.anchoredPosition = new Vector2(i * 106f, 0f);
-                cr.sizeDelta = new Vector2(100f, 62f);
+                cr.sizeDelta = new Vector2(100f, 64f);
 
                 var label = UIStyleKit.CreateText("Name", chip.transform, 12, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
                 label.text = names[i];
@@ -1328,7 +1447,7 @@ namespace OneSecondDelivery.UI
                 string state = gm.IsGateContractSatisfied(gate)
                     ? (gm.CanPurchaseSkill(gate) ? "지금 해금 가능!" : "계약 완료 — 자금 대기")
                     : "진행 중";
-                _contractChipText.text = $"[{gm.HighestUnlockedPhase}] 계약 {board.CompletedCount}/{gm.Config.contractStayRequiredCount}"
+                _contractChipText.text = $"[{GameManager.GetPhaseLabel(gm.HighestUnlockedPhase)}] 계약 {board.CompletedCount}/{gm.Config.contractStayRequiredCount}"
                     + (stayLeft > 0f ? $" · 체류 {NumberFormatter.FormatTime(stayLeft)} 남음" : " · 체류 완료")
                     + $" — 다음 허가: {gateName} ({state})";
             }
@@ -1482,12 +1601,22 @@ namespace OneSecondDelivery.UI
             var saveBtn = CreateModalButton(modalRoot, "지금 저장하기", -296f, _config.mintPrimaryColor, out _);
             saveBtn.onClick.AddListener(() => GameManager.Instance?.SaveCurrentGame(true));
 
-            var resetBtn = CreateModalButton(modalRoot, "데이터 초기화 & 새 게임", -348f, _config.warningRedColor, out _);
-            resetBtn.onClick.AddListener(() =>
+            _resetBtn = CreateModalButton(modalRoot, "데이터 초기화 & 새 게임", -348f, _config.warningRedColor, out _resetBtnText);
+            _resetBtn.onClick.AddListener(() =>
             {
-                SaveLoadManager.DeleteSave();
-                _settingsModal.SetActive(false);
-                GameManager.Instance?.ResetRuntimeState(keepTitleOpen: true);
+                // 실수로 진행을 날리지 않도록 2단계 확인(C5)
+                if (Time.unscaledTime < _resetArmedUntil)
+                {
+                    SaveLoadManager.DeleteSave();
+                    _settingsModal.SetActive(false);
+                    _resetArmedUntil = 0f;
+                    if (_resetBtnText != null) _resetBtnText.text = "데이터 초기화 & 새 게임";
+                    GameManager.Instance?.ResetRuntimeState(keepTitleOpen: true);
+                    return;
+                }
+
+                _resetArmedUntil = Time.unscaledTime + 3.5f;
+                if (_resetBtnText != null) _resetBtnText.text = "정말 삭제할까요? 3초 안에 다시 누르면 초기화";
             });
 
             var closeBtn = CreateModalButton(modalRoot, "닫기", -402f, new Color(0.24f, 0.28f, 0.36f, 1f), out _);
@@ -1498,14 +1627,22 @@ namespace OneSecondDelivery.UI
 
         private void BuildRebirthAndStrategyModal(Transform parent)
         {
-            _rebirthModal = UIStyleKit.CreateElevatedCard("RebirthModal", parent, _roundedSprite, _config.uiGlassDark, _config.phase4GoldColor, _config.uiShadowColor, out _, out _);
-            var mr = _rebirthModal.GetComponent<RectTransform>();
+            var layerGo = new GameObject("RebirthLayer");
+            layerGo.transform.SetParent(parent, false);
+            var layerImg = layerGo.AddComponent<Image>();
+            layerImg.color = new Color(0.02f, 0.03f, 0.05f, 0.66f);
+            layerImg.raycastTarget = true;
+            UIStyleKit.StretchFull(layerGo.GetComponent<RectTransform>());
+            _rebirthModal = layerGo;
+
+            var card = UIStyleKit.CreateElevatedCard("RebirthModal", layerGo.transform, _roundedSprite, _config.uiGlassDark, _config.phase4GoldColor, _config.uiShadowColor, out _, out _);
+            var mr = card.GetComponent<RectTransform>();
             mr.anchorMin = new Vector2(0.5f, 0.5f);
             mr.anchorMax = new Vector2(0.5f, 0.5f);
             mr.pivot = new Vector2(0.5f, 0.5f);
             mr.sizeDelta = new Vector2(560f, 540f);
 
-            var title = UIStyleKit.CreateText("Title", _rebirthModal.transform, 22, FontStyle.Bold, _config.phase4GoldColor, TextAnchor.MiddleCenter);
+            var title = UIStyleKit.CreateText("Title", card.transform, 22, FontStyle.Bold, _config.phase4GoldColor, TextAnchor.MiddleCenter);
             title.text = "환생 특허 · 물류 정책 · 랜드마크";
             var tr = title.GetComponent<RectTransform>();
             tr.anchorMin = new Vector2(0f, 1f);
@@ -1514,7 +1651,7 @@ namespace OneSecondDelivery.UI
             tr.anchoredPosition = new Vector2(0f, -18f);
             tr.sizeDelta = new Vector2(0f, 34f);
 
-            _rebirthModalSummaryText = UIStyleKit.CreateText("Summary", _rebirthModal.transform, 14, FontStyle.Normal, Color.white, TextAnchor.UpperLeft);
+            _rebirthModalSummaryText = UIStyleKit.CreateText("Summary", card.transform, 14, FontStyle.Normal, Color.white, TextAnchor.UpperLeft);
             var sr = _rebirthModalSummaryText.GetComponent<RectTransform>();
             sr.anchorMin = new Vector2(0.06f, 1f);
             sr.anchorMax = new Vector2(0.94f, 1f);
@@ -1522,7 +1659,7 @@ namespace OneSecondDelivery.UI
             sr.anchoredPosition = new Vector2(0f, -62f);
             sr.sizeDelta = new Vector2(0f, 130f);
 
-            _rebirthExecuteBtn = CreateModalButton(_rebirthModal.transform, "환생 실행", -202f, _config.phase4GoldColor, out _rebirthExecuteText);
+            _rebirthExecuteBtn = CreateModalButton(card.transform, "환생 실행", -202f, _config.phase4GoldColor, out _rebirthExecuteText);
             _rebirthExecuteBtn.onClick.AddListener(() =>
             {
                 if (GameManager.Instance != null && GameManager.Instance.ExecuteRebirth())
@@ -1531,7 +1668,7 @@ namespace OneSecondDelivery.UI
                 }
             });
 
-            var lmBtn = CreateModalButton(_rebirthModal.transform, "현재 지역 랜드마크 건설", -252f, _config.mintPrimaryColor, out _landmarkBtnText);
+            var lmBtn = CreateModalButton(card.transform, "현재 지역 랜드마크 건설", -252f, _config.mintPrimaryColor, out _landmarkBtnText);
             lmBtn.onClick.AddListener(() =>
             {
                 if (GameManager.Instance != null)
@@ -1541,16 +1678,16 @@ namespace OneSecondDelivery.UI
                 }
             });
 
-            var p1 = CreateModalButton(_rebirthModal.transform, "정책 1: 새벽 로켓 집중 (피버/야간 x1.8)", -312f, _config.uiGlassCard, out _);
+            var p1 = CreateModalButton(card.transform, "정책 1: 새벽 로켓 집중 (피버/야간 x1.8)", -312f, _config.uiGlassCard, out _);
             p1.onClick.AddListener(() => { GameManager.Instance?.SelectPolicy(LogisticsPolicy.DawnRocket); RefreshRebirthModal(); });
 
-            var p2 = CreateModalButton(_rebirthModal.transform, "정책 2: 드론 & 커서 올인 (에어드랍 x2.0)", -362f, _config.uiGlassCard, out _);
+            var p2 = CreateModalButton(card.transform, "정책 2: 드론 & 커서 올인 (에어드랍 x2.0)", -362f, _config.uiGlassCard, out _);
             p2.onClick.AddListener(() => { GameManager.Instance?.SelectPolicy(LogisticsPolicy.DroneAllIn); RefreshRebirthModal(); });
 
-            var p3 = CreateModalButton(_rebirthModal.transform, "정책 3: 하이퍼 콤보 광풍 (콤보 보너스 x2.2)", -412f, _config.uiGlassCard, out _);
+            var p3 = CreateModalButton(card.transform, "정책 3: 하이퍼 콤보 광풍 (콤보 보너스 x2.2)", -412f, _config.uiGlassCard, out _);
             p3.onClick.AddListener(() => { GameManager.Instance?.SelectPolicy(LogisticsPolicy.HyperCombo); RefreshRebirthModal(); });
 
-            var closeBtn = CreateModalButton(_rebirthModal.transform, "닫기 [R]", -472f, new Color(0.24f, 0.28f, 0.36f, 1f), out _);
+            var closeBtn = CreateModalButton(card.transform, "닫기 [R]", -472f, new Color(0.24f, 0.28f, 0.36f, 1f), out _);
             closeBtn.onClick.AddListener(() => _rebirthModal.SetActive(false));
 
             _rebirthModal.SetActive(false);
@@ -1575,15 +1712,15 @@ namespace OneSecondDelivery.UI
             GamePhase requiredPhase = gm.GetRebirthRequiredPhase();
             bool phaseReady = (int)gm.HighestUnlockedPhase >= (int)requiredPhase;
             string phaseLine = phaseReady
-                ? $"진행 조건: <b>충족</b> ({requiredPhase} 진출 완료)"
-                : $"진행 조건: <color=#FF6B6B>{requiredPhase} 진출 필요</color> (현재 {gm.HighestUnlockedPhase})";
+                ? $"진행 조건: <b>충족</b> ({GameManager.GetPhaseLabel(requiredPhase)} 진출 완료)"
+                : $"진행 조건: <color=#FF6B6B>{GameManager.GetPhaseLabel(requiredPhase)} 진출 필요</color> (현재 {GameManager.GetPhaseLabel(gm.HighestUnlockedPhase)})";
 
             _rebirthModalSummaryText.text =
                 $"누적 환생: <b>{gm.RebirthCount} / 6회</b>  [7사이클]  (진엔딩 조건: 6회 이상 + 성층권 허가증)\n" +
                 $"특화 루트: <b>{GameManager.GetRouteTitle(gm.ActiveRoute)}</b> · 계약 인장 x{gm.ContractSeals} · 각인 포인트 {gm.EngravingPointsAvailable}pt\n" +
                 $"현재 영구 배율: <b>x{gm.GetRebirthPermanentMultiplier():F2}</b>  (특허 포인트 {gm.PatentPoints}" +
                 (gm.PatentPoints > 6 ? $", 초과분 +{(gm.PatentPoints - 6) * 5}%" : "") + $")\n" +
-                $"활성 정책: <b>{gm.ActivePolicy}</b>\n" +
+                $"활성 정책: <b>{GameManager.GetPolicyLabel(gm.ActivePolicy)}</b>\n" +
                 $"이번 회차 누적 수익: ₩{NumberFormatter.FormatCompact(gm.TotalEarned)} / 목표 ₩{NumberFormatter.FormatCompact(req)}\n" +
                 $"{phaseLine}\n\n" +
                 $"<color=#FFB800>다음 환생 보상:</color> {nextInfo}";
@@ -1593,20 +1730,29 @@ namespace OneSecondDelivery.UI
             _rebirthExecuteText.text = can
                 ? "★ 지금 환생하기! (새 특허 해금)"
                 : (!phaseReady
-                    ? $"{requiredPhase} 진출 후 환생 가능 (누적 ₩{NumberFormatter.FormatCompact(req)})"
+                    ? $"{GameManager.GetPhaseLabel(requiredPhase)} 진출 후 환생 가능 (누적 ₩{NumberFormatter.FormatCompact(req)})"
                     : $"환생 필요 누적 수익: ₩{NumberFormatter.FormatCompact(req)}");
+
+            // 비활성 상태에서는 버튼 본체도 확실히 회색으로 보이게(C9: 활성처럼 보이던 문제)
+            if (_rebirthExecuteBtn.targetGraphic != null)
+            {
+                _rebirthExecuteBtn.targetGraphic.color = can
+                    ? _config.phase4GoldColor
+                    : new Color(0.26f, 0.29f, 0.35f, 1f);
+            }
 
             int lmLvl = gm.GetLandmarkLevel(gm.ViewingPhase);
             double lmCost = gm.GetLandmarkUpgradeCost(gm.ViewingPhase);
             int lmMax = gm.LandmarkMaxLevel;
             _landmarkBtnText.text = lmLvl >= lmMax
-                ? $"[{gm.ViewingPhase}] 랜드마크 Lv.{lmMax} MAX (+{lmMax * gm.GetLandmarkBonusPerLevel() * 100d:0}%)"
-                : $"[{gm.ViewingPhase}] 랜드마크 Lv.{lmLvl}→{lmLvl + 1} (₩{NumberFormatter.FormatCompact(lmCost)})";
+                ? $"[{GameManager.GetPhaseLabel(gm.ViewingPhase)}] 랜드마크 Lv.{lmMax} MAX (+{lmMax * gm.GetLandmarkBonusPerLevel() * 100d:0}%)"
+                : $"[{GameManager.GetPhaseLabel(gm.ViewingPhase)}] 랜드마크 Lv.{lmLvl}→{lmLvl + 1} (₩{NumberFormatter.FormatCompact(lmCost)})";
         }
 
         private Slider CreateLabeledSlider(Transform parent, string label, float yOffset, float initVal, UnityEngine.Events.UnityAction<float> onChanged)
         {
             var lbl = UIStyleKit.CreateText(label, parent, 15, FontStyle.Bold, _config.uiTextSecondary, TextAnchor.MiddleLeft);
+            lbl.text = label; // CreateText의 첫 인자는 GameObject 이름이라 본문을 반드시 따로 넣어야 한다(B1)
             var lr = lbl.GetComponent<RectTransform>();
             lr.anchorMin = new Vector2(0f, 1f);
             lr.anchorMax = new Vector2(0.42f, 1f);
@@ -1685,6 +1831,39 @@ namespace OneSecondDelivery.UI
             labelText.text = label;
             UIStyleKit.StretchFull(labelText.GetComponent<RectTransform>());
             return btn;
+        }
+
+        private void ResetSettingsConfirmState()
+        {
+            _resetArmedUntil = 0f;
+            if (_resetBtnText != null) _resetBtnText.text = "데이터 초기화 & 새 게임";
+        }
+
+        /// <summary>잠금 사유를 토스트로 알려준다(스킬 카드 클릭이 무반응이던 문제).</summary>
+        private void PushSlotLockToast(SkillId id)
+        {
+            GameManager gm = GameManager.Instance;
+            SkillDefinition def = SkillDatabase.Get(id);
+            if (gm == null || def == null) return;
+
+            string reason;
+            if ((int)gm.HighestUnlockedPhase < (int)def.RequiredPhase)
+            {
+                reason = $"{GameManager.GetPhaseLabel(def.RequiredPhase)} 진출 후 해금됩니다.";
+            }
+            else if (!gm.ArePrerequisitesMet(id))
+            {
+                reason = "선행 스킬을 먼저 구매하세요.";
+            }
+            else if (!gm.IsGateContractSatisfied(id))
+            {
+                reason = $"Phase 계약 조건이 남았습니다 · {gm.GetGateLockReason(id)}";
+            }
+            else
+            {
+                reason = $"잔액이 {NumberFormatter.FormatMoney(gm.GetSkillCost(id) - gm.Money)} 부족합니다.";
+            }
+            PushToast($"[{def.Title}] {reason}", _config.warningRedColor);
         }
 
         private void EnsureEventSystem()

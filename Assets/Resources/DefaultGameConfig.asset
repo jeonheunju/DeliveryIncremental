@@ -92,14 +92,14 @@ MonoBehaviour:
   walkSpeed: 3.8
   bicycleSpeed: 8.8
   baseCarryCapacity: 1
-  baseDeliveryReward: 22
-  parcelSpawnInterval: 1.9
+  baseDeliveryReward: 24
+  parcelSpawnInterval: 1.65
   maxLogicalQueuePerShop: 80
   maxVisualStackPerShop: 24
   bottleneckWarningThreshold: 6
   loadDurationPerBox: 0.13
   comboDuration: 3.4
-  startingMoney: 0
+  startingMoney: 90
   phase2BaseReward: 48
   phase3BaseReward: 680
   phase4BaseReward: 4200

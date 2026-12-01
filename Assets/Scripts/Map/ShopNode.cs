@@ -48,7 +48,7 @@ namespace OneSecondDelivery.Map
             _config = config;
             _boxPool = boxPool;
 
-            CreateFloatingLabel(buildingCenter, shopName);
+            CreateFloatingLabel(buildingCenter, shopName, nodeId);
             CreateFeedbackRings(roadAnchor);
 
             ResetQueue();
@@ -247,6 +247,19 @@ namespace OneSecondDelivery.Map
 
         private void UpdateSweepRing()
         {
+            // ViralFandom: 황금 오라가 살아있는 동안 링을 금색으로 계속 펄스시킨다.
+            if (_fandomAuraTimer > 0f)
+            {
+                _fandomAuraTimer -= Time.deltaTime;
+                if (_sweepRingRenderer != null && _config != null)
+                {
+                    Color gold = _config.phase4GoldColor;
+                    gold.a = 0.45f + 0.35f * Mathf.Sin(Time.time * 9f);
+                    _sweepRingRenderer.material.color = gold;
+                    if (_fandomAuraTimer <= 0f) _sweepRingRenderer.material.color = _config.mintPrimaryColor;
+                }
+            }
+
             if (_sweepRing == null || _sweepRingRenderer == null || _sweepAnimTimer <= 0f) return;
 
             _sweepAnimTimer -= Time.deltaTime;
@@ -264,18 +277,20 @@ namespace OneSecondDelivery.Map
             }
         }
 
-        private void CreateFloatingLabel(Vector3 buildingCenter, string shopName)
+        private void CreateFloatingLabel(Vector3 buildingCenter, string shopName, int nodeId)
         {
             var canvasGo = new GameObject($"ShopLabel_{shopName}");
             canvasGo.transform.SetParent(transform, false);
-            canvasGo.transform.position = buildingCenter + new Vector3(0f, 3.4f, 0f);
+            // 이웃 상점 라벨과 겹치지 않도록 홀/짝으로 높이를 어긋나게 배치하고, 라벨 자체를 줄인다(C3)
+            float labelHeight = 3.35f + (nodeId % 2) * 1.15f;
+            canvasGo.transform.position = buildingCenter + new Vector3(0f, labelHeight, 0f);
             canvasGo.transform.rotation = Quaternion.Euler(56f, 0f, 0f);
-            canvasGo.transform.localScale = Vector3.one * 0.022f;
+            canvasGo.transform.localScale = Vector3.one * 0.019f;
 
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 10;
-            canvas.GetComponent<RectTransform>().sizeDelta = new Vector2(180f, 76f);
+            canvas.GetComponent<RectTransform>().sizeDelta = new Vector2(156f, 64f);
 
             Sprite rounded = ProceduralVisuals.CreateRoundedSprite(96, 64, 24);
 
@@ -295,14 +310,14 @@ namespace OneSecondDelivery.Map
             pillImage.type = Image.Type.Sliced;
             pillImage.color = _config.shopTagBgColor;
             var pillRect = pillGo.GetComponent<RectTransform>();
-            pillRect.sizeDelta = new Vector2(174f, 64f);
+            pillRect.sizeDelta = new Vector2(150f, 54f);
             pillRect.anchoredPosition = new Vector2(0f, 4f);
 
             var nameGo = new GameObject("ShopName");
             nameGo.transform.SetParent(pillGo.transform, false);
             var nameText = nameGo.AddComponent<Text>();
-            nameText.font = ProceduralVisuals.GetUIFont(23);
-            nameText.fontSize = 23;
+            nameText.font = ProceduralVisuals.GetUIFont(21);
+            nameText.fontSize = 21;
             nameText.fontStyle = FontStyle.Bold;
             nameText.alignment = TextAnchor.MiddleCenter;
             nameText.color = Color.white;

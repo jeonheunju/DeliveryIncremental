@@ -91,14 +91,14 @@ namespace OneSecondDelivery.Core
         public float walkSpeed = 3.8f;
         public float bicycleSpeed = 8.8f;
         public int baseCarryCapacity = 1;
-        public double baseDeliveryReward = 22d;
-        public float parcelSpawnInterval = 1.9f;
+        public double baseDeliveryReward = 24d;
+        public float parcelSpawnInterval = 1.65f;
         public int maxLogicalQueuePerShop = 80;
         public int maxVisualStackPerShop = 24;
         public int bottleneckWarningThreshold = 6;
         public float loadDurationPerBox = 0.13f;
         public float comboDuration = 3.4f;
-        public double startingMoney = 0d;
+        public double startingMoney = 90d;   // 초반 3분 '할 일 없음' 완화: 첫 업그레이드를 바로 살 수 있게
 
         [Header("Phase 2~4 Macro Economy & Pacing (6-Rebirth Tuned)")]
         public double phase2BaseReward = 48d;

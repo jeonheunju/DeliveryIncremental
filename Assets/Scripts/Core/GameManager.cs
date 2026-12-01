@@ -49,7 +49,6 @@ namespace OneSecondDelivery.Core
         private float _expressChainTimer;
         private int _expressChainVips;
         private double _totalParcelsSettled;
-        private GamePhase _lastContractPhase = GamePhase.Neighborhood;
 
         public GameConfig Config => config;
         public double Money { get; private set; }
@@ -174,6 +173,15 @@ namespace OneSecondDelivery.Core
             GamePhase.National => "Phase 3 · 전국",
             GamePhase.Continental => "Phase 3.5 · 대륙",
             _ => "Phase 4 · 세계"
+        };
+
+        /// <summary>물류 정책 표기(모달에서 enum 원문이 노출되지 않도록).</summary>
+        public static string GetPolicyLabel(LogisticsPolicy policy) => policy switch
+        {
+            LogisticsPolicy.DawnRocket => "새벽 로켓 집중 (피버/야간 x1.8)",
+            LogisticsPolicy.DroneAllIn => "드론 & 커서 올인 (에어드랍/오라 x2.0)",
+            LogisticsPolicy.HyperCombo => "하이퍼 콤보 광풍 (콤보 보너스 x2.2)",
+            _ => "기본 물류 운영 (정책 없음)"
         };
 
         public static string GetRouteTitle(SpecializationRoute route) => route switch
@@ -423,6 +431,31 @@ namespace OneSecondDelivery.Core
             Instance = this;
         }
 
+        // ─── WebGL 생존 훅: 포커스 이탈·탭 숨김·종료 직전에 저장 + IndexedDB 동기화 ───
+        // (치명 A1: 30초 자동 저장만으로는 새로고침 순간의 진행이 사라진다)
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus) SaveForBackground();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) SaveForBackground();
+        }
+
+        private void OnApplicationQuit()
+        {
+            SaveForBackground();
+        }
+
+        /// <summary>백그라운드 전환/종료 시 조용히 저장하고 IndexedDB에 확실히 반영한다.</summary>
+        public void SaveForBackground()
+        {
+            if (config == null || IsTitleOpen) return;
+            SaveCurrentGame(showToast: false);
+            SaveLoadManager.SyncFileSystem();
+        }
+
         public void Initialize(GameConfig gameConfig)
         {
             if (Instance == null) Instance = this;
@@ -614,14 +647,7 @@ namespace OneSecondDelivery.Core
         public void SelectPolicy(LogisticsPolicy policy)
         {
             ActivePolicy = policy;
-            string name = policy switch
-            {
-                LogisticsPolicy.DawnRocket => "새벽 로켓 집중 (피버/야간 x1.8)",
-                LogisticsPolicy.DroneAllIn => "드론 & 커서 올인 (에어드랍/오라 x2.0)",
-                LogisticsPolicy.HyperCombo => "하이퍼 콤보 광풍 (콤보 보너스 x2.2)",
-                _ => "기본 물류 운영"
-            };
-            PushToast($"물류 정책 변경: {name}", config.mintPrimaryColor);
+            PushToast($"물류 정책 변경: {GetPolicyLabel(policy)}", config.mintPrimaryColor);
             OnStatsChanged?.Invoke();
         }
 

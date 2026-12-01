@@ -132,7 +132,12 @@ namespace OneSecondDelivery.Core
                 KeyCode.Alpha2 => kb.digit2Key.wasPressedThisFrame,
                 KeyCode.Alpha3 => kb.digit3Key.wasPressedThisFrame,
                 KeyCode.Alpha4 => kb.digit4Key.wasPressedThisFrame,
+                KeyCode.Alpha5 => kb.digit5Key.wasPressedThisFrame,
+                KeyCode.Alpha6 => kb.digit6Key.wasPressedThisFrame,
                 KeyCode.R => kb.rKey.wasPressedThisFrame,
+                KeyCode.G => kb.gKey.wasPressedThisFrame,
+                KeyCode.M => kb.mKey.wasPressedThisFrame,
+                KeyCode.F => kb.fKey.wasPressedThisFrame,
                 KeyCode.Return => kb.enterKey.wasPressedThisFrame,
                 KeyCode.KeypadEnter => kb.numpadEnterKey.wasPressedThisFrame,
                 _ => false

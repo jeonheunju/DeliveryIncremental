@@ -8,8 +8,6 @@ namespace OneSecondDelivery.Bootstrap
     /// </summary>
     public sealed class Week1MvpBootstrapper : MonoBehaviour
     {
-        [SerializeField] private GameConfig gameConfig;
-
         private void Start()
         {
             InitializeAll();
