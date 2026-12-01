@@ -39,7 +39,7 @@ namespace OneSecondDelivery.UI
     }
 
     /// <summary>
-    /// 리뉴얼된 인터랙티브 33노드 스킬 트리 UI:
+    /// 리뉴얼된 인터랙티브 39노드 스킬 트리 UI:
     /// 도트 그리드 배경, 5개 브랜치 구역 라벨, 프로시저럴 아이콘, 레벨 프로그레스 바, 드롭 섀도우, 호버 툴팁을 제공한다.
     /// </summary>
     public sealed class SkillTreeUIController : MonoBehaviour
@@ -187,8 +187,10 @@ namespace OneSecondDelivery.UI
                 bool canBuy = gm.CanPurchaseSkill(def.Id);
                 Color branchColor = GetBranchColor(def);
 
-                bool phaseOk = (int)gm.HighestUnlockedPhase >= (int)def.Phase;
-                string lockLabel = !phaseOk ? $"Phase {(int)def.Phase + 1} 필요" : "선행 필요";
+                bool phaseOk = (int)gm.HighestUnlockedPhase >= (int)def.RequiredPhase;
+                string lockLabel = !phaseOk
+                    ? $"Phase {(int)def.RequiredPhase + 1} 필요"
+                    : "선행: " + BuildMissingPrerequisiteLabel(gm, def);
                 view.LevelText.text = maxed ? "MAX" : $"{lvl}/{def.MaxLevel}";
                 view.CostText.text = maxed ? "완료" : (prereqOk ? NumberFormatter.FormatMoney(gm.GetSkillCost(def.Id)) : lockLabel);
                 view.LevelFill.fillAmount = (float)lvl / def.MaxLevel;
@@ -253,6 +255,22 @@ namespace OneSecondDelivery.UI
             }
         }
 
+        private static string BuildMissingPrerequisiteLabel(GameManager gm, SkillDefinition def)
+        {
+            var missing = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < def.Prerequisites.Length; i++)
+            {
+                if (gm.GetSkillLevel(def.Prerequisites[i]) <= 0)
+                {
+                    SkillDefinition prereq = SkillDatabase.Get(def.Prerequisites[i]);
+                    missing.Add(prereq != null ? prereq.Title : def.Prerequisites[i].ToString());
+                }
+            }
+            if (missing.Count == 0) return "기타 조건";
+            if (missing.Count <= 2) return string.Join(", ", missing);
+            return $"{missing[0]} 외 {missing.Count - 1}개";
+        }
+
         private void PulseAffordableNodes()
         {
             GameManager gm = GameManager.Instance;
@@ -292,7 +310,10 @@ namespace OneSecondDelivery.UI
             }
             else if (!gm.ArePrerequisitesMet(id))
             {
-                _tipCostText.text = $"선행 스킬 또는 Phase {((int)def.RequiredPhase + 1)} 진출 필요";
+                bool phaseOk = (int)gm.HighestUnlockedPhase >= (int)def.RequiredPhase;
+                _tipCostText.text = phaseOk
+                    ? $"선행 필요: {BuildMissingPrerequisiteLabel(gm, def)}"
+                    : $"Phase {(int)def.RequiredPhase + 1} 진출 필요";
                 _tipCostText.color = _config.warningRedColor;
             }
             else

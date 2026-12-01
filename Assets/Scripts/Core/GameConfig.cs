@@ -85,46 +85,46 @@ namespace OneSecondDelivery.Core
         public float[] phaseScaleFactors = { 1.0f, 2.8f, 7.4f, 16.5f };
 
         [Header("Phase 1 Neighborhood Couriers & Economy (2.5h Rebalanced)")]
-        public float walkSpeed = 3.4f;
-        public float bicycleSpeed = 7.6f;
+        public float walkSpeed = 3.8f;
+        public float bicycleSpeed = 8.8f;
         public int baseCarryCapacity = 1;
-        public double baseDeliveryReward = 10d;
-        public float parcelSpawnInterval = 2.4f;
+        public double baseDeliveryReward = 22d;
+        public float parcelSpawnInterval = 1.9f;
         public int maxLogicalQueuePerShop = 80;
         public int maxVisualStackPerShop = 24;
         public int bottleneckWarningThreshold = 6;
-        public float loadDurationPerBox = 0.16f;
-        public float comboDuration = 3.2f;
+        public float loadDurationPerBox = 0.13f;
+        public float comboDuration = 3.4f;
         public double startingMoney = 0d;
 
         [Header("Phase 2~4 Macro Economy & Pacing (2.5h / 6-Rebirth Tuned)")]
-        public double phase2BaseReward = 35d;
-        public double phase3BaseReward = 420d;
-        public double phase4BaseReward = 8500d;
-        public double rocketBaseReward = 250000d;
+        public double phase2BaseReward = 55d;
+        public double phase3BaseReward = 680d;
+        public double phase4BaseReward = 15000d;
+        public double rocketBaseReward = 450000d;
         public float fastDemoMultiplier = 3.0f;
 
         [Header("Cursor Aura, Sweep & Jetstream")]
-        public float baseAuraRadius = 4.6f;
-        public float auraRadiusPerLevel = 1.05f;
-        public float baseAuraSpeedMultiplier = 2.2f;
-        public float auraSpeedMultPerLevel = 0.32f;
-        public float baseAuraRevenueMultiplier = 1.25f;
-        public float auraRevenueMultPerLevel = 0.15f;
-        public float auraSweepCooldown = 0.16f;
+        public float baseAuraRadius = 4.8f;
+        public float auraRadiusPerLevel = 1.15f;
+        public float baseAuraSpeedMultiplier = 2.7f;
+        public float auraSpeedMultPerLevel = 0.45f;
+        public float baseAuraRevenueMultiplier = 1.45f;
+        public float auraRevenueMultPerLevel = 0.22f;
+        public float auraSweepCooldown = 0.15f;
         public float sweepTransferRange = 17f;
 
         [Header("Peak Rush, Neon Fever & Golden VIP")]
-        public float rushIntervalSeconds = 50f;
+        public float rushIntervalSeconds = 45f;
         public float rushDurationSeconds = 15f;
-        public float rushSpawnMultiplier = 2.5f;
-        public float rushRevenueMultiplier = 1.35f;
+        public float rushSpawnMultiplier = 3f;
+        public float rushRevenueMultiplier = 1.5f;
         public float feverDurationSeconds = 10f;
-        public float feverRevenueMultiplier = 1.85f;
-        public float feverSpeedMultiplier = 1.65f;
-        public float goldenSpawnInterval = 28f;
+        public float feverRevenueMultiplier = 2.2f;
+        public float feverSpeedMultiplier = 1.75f;
+        public float goldenSpawnInterval = 24f;
         public float goldenOrderDuration = 10.5f;
-        public float goldenRewardMultiplier = 6f;
+        public float goldenRewardMultiplier = 10f;
 
         public Color GetPhaseAccentColor(GamePhase phase)
         {

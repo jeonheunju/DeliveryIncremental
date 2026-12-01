@@ -166,7 +166,7 @@ namespace OneSecondDelivery.Core
                     SkillId.UnlockTruck,
                     SkillId.AiDispatch,
                     SkillId.CityFleetExpand,
-                    SkillId.SweepShockwave,
+                    SkillId.IgnoreTrafficLights,
                     SkillId.TrafficHack,
                     SkillId.UndergroundHyperloop
                 },
@@ -208,9 +208,9 @@ namespace OneSecondDelivery.Core
                 new[] {
                     SkillId.UnlockTrailer,
                     SkillId.UnlockTrain,
+                    SkillId.TrainCarExpansion,
                     SkillId.AutoConveyor,
                     SkillId.KtxExpress,
-                    SkillId.FeverOverdrive,
                     SkillId.DroneAirdrop
                 },
                 GamePhase.National,
@@ -252,10 +252,9 @@ namespace OneSecondDelivery.Core
                     SkillId.UnlockShip,
                     SkillId.UnlockPlane,
                     SkillId.GlobalFleetExpand,
-                    SkillId.JetstreamMastery,
-                    SkillId.ComboLimitBreak,
                     SkillId.OrbitalRailgun,
-                    SkillId.ViralReviewBoom
+                    SkillId.KtxExpress,
+                    SkillId.TrainCarExpansion
                 },
                 GamePhase.Global,
                 1, 120000000000d, 1.0d));

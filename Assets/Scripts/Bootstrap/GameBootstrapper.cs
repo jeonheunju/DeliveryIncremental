@@ -130,11 +130,7 @@ namespace OneSecondDelivery.Bootstrap
         private static Light EnsureLighting()
         {
             Light dirLight = null;
-#if UNITY_6000_3_OR_NEWER
-            Light[] lights = FindObjectsByType<Light>();
-#else
-            Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
-#endif
+            Light[] lights = FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             for (int i = 0; i < lights.Length; i++)
             {
                 if (lights[i].type == LightType.Directional)

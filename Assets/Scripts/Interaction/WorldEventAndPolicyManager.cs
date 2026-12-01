@@ -177,7 +177,7 @@ namespace OneSecondDelivery.Interaction
             float hitRadius = 3.2f * scale;
             if ((cursor - _eventPos).sqrMagnitude > hitRadius * hitRadius) return;
 
-            if (_activeKind == WorldEventKind.FeverSupplyRing || InputAdapter.GetMouseButtonDown(0))
+            if (_activeKind == WorldEventKind.FeverSupplyRing || InputAdapter.GetMouseLeftDown())
             {
                 _hitsRemaining--;
                 ProceduralAudioManager.Instance?.PlaySweepPop();

@@ -44,6 +44,24 @@ namespace OneSecondDelivery.Map
         public int QueuedParcels { get; private set; }
         public int MaxQueuedParcels => 45 + ((int)Phase * 25);
 
+        /// <summary>한 번의 스폰에서 공급되는 택배 수 (도시 1 / 전국 2 / 세계 3).</summary>
+        public int SpawnBatch => Phase switch
+        {
+            GamePhase.City => 1,
+            GamePhase.National => 2,
+            GamePhase.Global => 3,
+            _ => 1
+        };
+
+        /// <summary>스폰 간격(초). Phase가 올라갈수록 조금 빨라진다.</summary>
+        public float SpawnInterval => Phase switch
+        {
+            GamePhase.City => 1.65f,
+            GamePhase.National => 1.35f,
+            GamePhase.Global => 1.10f,
+            _ => 1.65f
+        };
+
         public void Initialize(
             int hubId,
             GamePhase phase,
@@ -176,12 +194,7 @@ namespace OneSecondDelivery.Map
 
             if (IsUnlocked && (int)GameManager.Instance.HighestUnlockedPhase >= (int)Phase)
             {
-                float interval = Phase switch
-                {
-                    GamePhase.City => 1.65f,
-                    GamePhase.National => 1.45f,
-                    _ => 1.25f
-                };
+                float interval = SpawnInterval;
 
                 float mult = (float)GameManager.Instance.OrderSpawnMultiplier;
                 if (FeverAndRushManager.Instance != null)
@@ -193,7 +206,7 @@ namespace OneSecondDelivery.Map
                 if (_spawnTimer >= interval)
                 {
                     _spawnTimer -= interval * Random.Range(0.85f, 1.15f);
-                    EnqueueParcels(1);
+                    EnqueueParcels(SpawnBatch);
                 }
             }
 

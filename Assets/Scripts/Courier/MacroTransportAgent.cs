@@ -221,18 +221,26 @@ namespace OneSecondDelivery.Courier
         {
             if (hub == null)
             {
-                _carriedParcels = 1;
+                _carriedParcels = 0;
                 return;
             }
 
             int cap = GetCarryCapacityForTier();
-            int taken = hub.TakeParcels(cap);
-            _carriedParcels = Mathf.Max(1, taken);
+            _carriedParcels = hub.TakeParcels(cap);
             _boostedOnLeg = _boostTimer > 0f;
         }
 
         private void ArriveAtHub(MacroHubNode arrivedHub, MacroHubNode prevHub)
         {
+            if (_carriedParcels <= 0)
+            {
+                // 허브에 물량이 없어 빈 차로 도착: 정산 없이 곧바로 다음 구간 출발
+                _forwardDir = !_forwardDir;
+                _waitTimer = 0.12f;
+                PickupFromHub(arrivedHub);
+                return;
+            }
+
             double baseReward = GameManager.Instance.GetPhaseBaseReward(_route.Phase)
                               * GameManager.Instance.GetVehicleRevenueMultiplier(_tier);
             if (_tier == VehicleTier.Bicycle)
@@ -450,14 +458,14 @@ namespace OneSecondDelivery.Courier
                     if (_droneAssistTimer >= 2.8f)
                     {
                         _droneAssistTimer = 0f;
-                        double droneReward = GameManager.Instance.GetPhaseBaseReward(GamePhase.City) * 1.25d;
+                        double droneReward = GameManager.Instance.GetPhaseBaseReward(_route.Phase) * 1.25d;
                         GameManager.Instance.RegisterDelivery(
                             transform.position + Vector3.up * 3f,
                             1,
                             droneReward,
                             IsBoosted,
                             isGolden: false,
-                            GamePhase.City,
+                            _route.Phase,
                             playAudio: false);
                     }
                 }

@@ -45,11 +45,11 @@ namespace OneSecondDelivery.Editor
         /// </summary>
         public static void VerifyRuntimeSmokeBatch()
         {
-            // 1. SkillDatabase 33개 노드 DAG & 순환 참조 무결성 검증
+            // 1. SkillDatabase 39개 노드 DAG & 순환 참조 무결성 검증
             var skills = SkillDatabase.AllSkills;
-            if (skills.Count != 33)
+            if (skills.Count != 39)
             {
-                throw new System.Exception($"Expected 33 skills, found {skills.Count}");
+                throw new System.Exception($"Expected 39 skills, found {skills.Count}");
             }
 
             var seenIds = new System.Collections.Generic.HashSet<SkillId>();
@@ -134,8 +134,7 @@ namespace OneSecondDelivery.Editor
                 SkillId.UnlockTrain,
                 SkillId.UnlockPhase4Global,
                 SkillId.UnlockShip,
-                SkillId.UnlockPlane,
-                SkillId.UnlockOrbitalRocket
+                SkillId.UnlockPlane
             };
 
             for (int i = 0; i < progression.Length; i++)
@@ -146,10 +145,20 @@ namespace OneSecondDelivery.Editor
                 }
             }
 
-            if (gm.OnboardingStep != 3) throw new System.Exception("Onboarding step 3 completion failed");
-            if (gm.HighestUnlockedPhase != GamePhase.Global || !gm.IsEndingCompleted)
+            // 진엔딩(궤도 로켓)은 환생 6회 전에는 절대 열리면 안 된다 (게이트 회귀 테스트)
+            if (gm.RebirthCount < 6 && gm.CanPurchaseSkill(SkillId.UnlockOrbitalRocket))
             {
-                throw new System.Exception($"Progression failed: Phase={gm.HighestUnlockedPhase}, Ending={gm.IsEndingCompleted}");
+                throw new System.Exception("OrbitalRocket must stay locked before 6 rebirths.");
+            }
+            if (gm.ArePrerequisitesMet(SkillId.UnlockOrbitalRocket))
+            {
+                throw new System.Exception("OrbitalRocket prerequisites must include the 6-rebirth gate.");
+            }
+
+            if (gm.OnboardingStep != 3) throw new System.Exception("Onboarding step 3 completion failed");
+            if (gm.HighestUnlockedPhase != GamePhase.Global)
+            {
+                throw new System.Exception($"Progression failed: Phase={gm.HighestUnlockedPhase}");
             }
 
             // 탈것 Lv.1 -> Lv.3 배율 상승 검증 (트럭 예시)
@@ -167,6 +176,7 @@ namespace OneSecondDelivery.Editor
             // 나머지 모든 브랜치 스킬 1레벨 이상 해금 가능 여부 검증
             for (int i = 0; i < skills.Count; i++)
             {
+                if (skills[i].Id == SkillId.UnlockOrbitalRocket) continue; // 6회 환생 게이트
                 if (gm.GetSkillLevel(skills[i].Id) == 0 && !gm.TryPurchaseSkill(skills[i].Id))
                 {
                     throw new System.Exception($"Failed to purchase branch skill: {skills[i].Id}");
@@ -178,15 +188,15 @@ namespace OneSecondDelivery.Editor
             {
                 throw new System.Exception("SaveLoadManager failed to write save file.");
             }
-            if (!gm.LoadSavedGame() || gm.HighestUnlockedPhase != GamePhase.Global || gm.GetSkillLevel(SkillId.UnlockOrbitalRocket) == 0)
+            if (!gm.LoadSavedGame() || gm.HighestUnlockedPhase != GamePhase.Global || gm.GetSkillLevel(SkillId.UnlockPlane) == 0)
             {
-                throw new System.Exception("SaveLoadManager failed to restore Global phase & OrbitalRocket state.");
+                throw new System.Exception("SaveLoadManager failed to restore Global phase & fleet state.");
             }
 
             SaveLoadManager.DeleteSave();
             Object.DestroyImmediate(gmGo);
 
-            Debug.Log("[1-Second Delivery] Smoke Verification PASSED: 33 skills DAG, SampleScene/URP, 4-Phase progression, and Save/Load verified.");
+            Debug.Log("[1-Second Delivery] Smoke Verification PASSED: 39 skills DAG, SampleScene/URP, 4-Phase progression, 6-rebirth gate, and Save/Load verified.");
         }
 
         private static void SetupFullGameSceneInternal(bool openMainScene)
@@ -303,19 +313,16 @@ namespace OneSecondDelivery.Editor
                 AssetDatabase.Refresh();
             }
 
-            GameConfig fresh = ScriptableObject.CreateInstance<GameConfig>();
+            // 이미 존재하는 밸런스 에셋은 절대 덮어쓰지 않는다.
+            // (구버전 코드는 코드 기본값으로 CopySerialized → 손으로 조정한 밸런스가 매번 초기화됐다)
             GameConfig existing = AssetDatabase.LoadAssetAtPath<GameConfig>(DefaultConfigPath);
             if (existing != null)
             {
-                fresh.name = existing.name;
-                EditorUtility.CopySerialized(fresh, existing);
-                Object.DestroyImmediate(fresh);
-                EditorUtility.SetDirty(existing);
-                AssetDatabase.SaveAssets();
-                AssetDatabase.Refresh();
+                Debug.Log("[1-Second Delivery] 기존 DefaultGameConfig.asset 을 그대로 사용합니다(밸런스 보존).");
                 return existing;
             }
 
+            GameConfig fresh = ScriptableObject.CreateInstance<GameConfig>();
             AssetDatabase.CreateAsset(fresh, DefaultConfigPath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

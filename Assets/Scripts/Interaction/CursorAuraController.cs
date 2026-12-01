@@ -80,7 +80,7 @@ namespace OneSecondDelivery.Interaction
             if (!_hasValidCursor) return;
 
             GamePhase viewing = GameManager.Instance.ViewingPhase;
-            bool blackholeActive = GameManager.Instance.MagneticBlackholeLevel > 0 && InputAdapter.GetMouseButton(1) && !InputAdapter.IsPointerOverUI();
+            bool blackholeActive = GameManager.Instance.MagneticBlackholeLevel > 0 && InputAdapter.GetMouseRightHeld() && !InputAdapter.IsPointerOverUI();
             float targetRadius = GameManager.Instance.GetAuraRadiusForPhase(viewing) * (blackholeActive ? (2.2f + GameManager.Instance.MagneticBlackholeLevel * 0.5f) : 1f);
             _currentVisualRadius = Mathf.Lerp(_currentVisualRadius, targetRadius, Mathf.Clamp01(Time.deltaTime * 10f));
 

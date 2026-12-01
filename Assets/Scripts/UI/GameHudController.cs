@@ -218,7 +218,8 @@ namespace OneSecondDelivery.UI
                 if (_rushBanner != null && _rushBanner.activeSelf != rush) _rushBanner.SetActive(rush);
                 if (rush && _rushBannerText != null)
                 {
-                    _rushBannerText.text = $"{fm.CurrentRushName}  주문 3x · 수익 1.5x  ({fm.RushTimeRemaining:F0}s)";
+                    _rushBannerText.text = $"{fm.CurrentRushName}  주문 {_config.rushSpawnMultiplier:0.#}x · " +
+                                           $"수익 {_config.rushRevenueMultiplier:0.##}x  ({fm.RushTimeRemaining:F0}s)";
                 }
 
                 if (_feverFill != null)
@@ -369,22 +370,51 @@ namespace OneSecondDelivery.UI
                 if (!_milestoneAffordable) _milestoneBorderBg.color = _config.uiBorderLight;
             }
 
+            SkillDefinition milestoneDef = SkillDatabase.Get(_nextMilestoneId);
+            string missingPrereqLabel = BuildMilestoneLockReason(gm, milestoneDef, out int missingCount, out int prereqCount);
+
             if (_milestoneTitleText != null)
             {
-                _milestoneTitleText.text = _milestoneAffordable
-                    ? $"[클릭해 즉시 해금!] {SkillDatabase.Get(_nextMilestoneId)?.Title}"
-                    : ms.label;
+                if (_milestoneAffordable)
+                {
+                    _milestoneTitleText.text = $"[클릭해 즉시 해금!] {milestoneDef?.Title}";
+                }
+                else if (missingCount > 0)
+                {
+                    _milestoneTitleText.text = $"다음 목표: {milestoneDef?.Title} — 선행 필요: {missingPrereqLabel}";
+                }
+                else
+                {
+                    _milestoneTitleText.text = ms.label;
+                }
             }
             if (_milestoneRatioText != null)
             {
-                _milestoneRatioText.text = gm.IsEndingCompleted
-                    ? "COMPLETE"
-                    : $"{NumberFormatter.FormatMoney(ms.current)} / {NumberFormatter.FormatMoney(ms.target)}";
+                if (gm.IsEndingCompleted)
+                {
+                    _milestoneRatioText.text = "COMPLETE";
+                }
+                else if (missingCount > 0)
+                {
+                    _milestoneRatioText.text = $"선행 {prereqCount - missingCount}/{prereqCount}";
+                }
+                else
+                {
+                    _milestoneRatioText.text = $"{NumberFormatter.FormatMoney(ms.current)} / {NumberFormatter.FormatMoney(ms.target)}";
+                }
             }
             if (_milestoneFill != null)
             {
-                _milestoneFill.fillAmount = ms.target > 0d ? Mathf.Clamp01((float)(ms.current / ms.target)) : 1f;
-                _milestoneFill.color = _milestoneAffordable ? _config.phase4GoldColor : accent;
+                if (missingCount > 0 && prereqCount > 0)
+                {
+                    _milestoneFill.fillAmount = (float)(prereqCount - missingCount) / prereqCount;
+                }
+                else
+                {
+                    _milestoneFill.fillAmount = ms.target > 0d ? Mathf.Clamp01((float)(ms.current / ms.target)) : 1f;
+                }
+                _milestoneFill.color = _milestoneAffordable ? _config.phase4GoldColor
+                    : (missingCount > 0 ? _config.warningRedColor : accent);
             }
 
             // Phase 전환 탭
@@ -440,6 +470,35 @@ namespace OneSecondDelivery.UI
 
             if (_darkToggleText != null) _darkToggleText.text = gm.PermanentDarkMode ? "상시 다크모드: ON" : "상시 다크모드: OFF (피버 시 자동)";
             if (_fastToggleText != null) _fastToggleText.text = gm.IsFastMode ? "빠른 체험 모드 (3배속): ON" : "빠른 체험 모드 (3배속): OFF";
+        }
+
+        /// <summary>마일스톤 CTA가 '왜 아직 안 열리는지'를 알려주기 위한 잠금 사유 문자열.</summary>
+        private static string BuildMilestoneLockReason(GameManager gm, SkillDefinition def, out int missingCount, out int prereqCount)
+        {
+            missingCount = 0;
+            prereqCount = 0;
+            if (def == null) return string.Empty;
+
+            var missing = new List<string>();
+            for (int i = 0; i < def.Prerequisites.Length; i++)
+            {
+                prereqCount++;
+                if (gm.GetSkillLevel(def.Prerequisites[i]) > 0) continue;
+                missingCount++;
+                SkillDefinition prereq = SkillDatabase.Get(def.Prerequisites[i]);
+                missing.Add(prereq != null ? prereq.Title : def.Prerequisites[i].ToString());
+            }
+
+            if (def.Id == SkillId.UnlockOrbitalRocket && gm.RebirthCount < 6)
+            {
+                missingCount++;
+                prereqCount++;
+                missing.Insert(0, $"환생 {gm.RebirthCount}/6회");
+            }
+
+            if (missing.Count == 0) return string.Empty;
+            if (missing.Count <= 2) return string.Join(", ", missing);
+            return $"{missing[0]} 외 {missing.Count - 1}개";
         }
 
         private void RefreshQuickSkillSlots(GameManager gm)

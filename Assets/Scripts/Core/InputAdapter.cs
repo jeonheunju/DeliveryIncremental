@@ -124,6 +124,8 @@ namespace OneSecondDelivery.Core
                 KeyCode.Alpha3 => kb.digit3Key.wasPressedThisFrame,
                 KeyCode.Alpha4 => kb.digit4Key.wasPressedThisFrame,
                 KeyCode.R => kb.rKey.wasPressedThisFrame,
+                KeyCode.Return => kb.enterKey.wasPressedThisFrame,
+                KeyCode.KeypadEnter => kb.numpadEnterKey.wasPressedThisFrame,
                 _ => false
             };
 #else

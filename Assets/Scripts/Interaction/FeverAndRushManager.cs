@@ -154,7 +154,9 @@ namespace OneSecondDelivery.Interaction
                         GamePhase.National => "명절 전국 물류 대목!",
                         _ => "글로벌 블랙프라이데이!"
                     };
-                    GameManager.Instance.PushToast($"[피크타임] {CurrentRushName} (주문량 3배)", _config.phase2OrangeColor);
+                    GameManager.Instance.PushToast(
+                        $"[피크타임] {CurrentRushName} (주문 x{_config.rushSpawnMultiplier:0.#}, 수익 x{_config.rushRevenueMultiplier:0.##})",
+                        _config.phase2OrangeColor);
                 }
             }
         }
