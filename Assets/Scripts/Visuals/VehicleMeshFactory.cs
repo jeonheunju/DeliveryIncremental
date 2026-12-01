@@ -67,6 +67,16 @@ namespace OneSecondDelivery.Visuals
                 case VehicleTier.OrbitalRocket:
                     BuildOrbitalRocket(pivot.transform, config, handles);
                     break;
+                case VehicleTier.MetroVan:
+                    BuildTruck(pivot.transform, config, handles);
+                    break;
+                case VehicleTier.MetroRail:
+                case VehicleTier.IntlTrain:
+                    BuildTrainLocomotive(pivot.transform, config, handles);
+                    break;
+                case VehicleTier.CoastalShip:
+                    BuildShip(pivot.transform, config);
+                    break;
             }
 
             return handles;

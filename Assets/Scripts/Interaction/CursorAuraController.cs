@@ -82,6 +82,11 @@ namespace OneSecondDelivery.Interaction
             GamePhase viewing = GameManager.Instance.ViewingPhase;
             bool blackholeActive = GameManager.Instance.MagneticBlackholeLevel > 0 && InputAdapter.GetMouseRightHeld() && !InputAdapter.IsPointerOverUI();
             float targetRadius = GameManager.Instance.GetAuraRadiusForPhase(viewing) * (blackholeActive ? (2.2f + GameManager.Instance.MagneticBlackholeLevel * 0.5f) : 1f);
+            // B [특이점 붕괴]: 홀드 완료 시 흡입 반경 x2.5
+            if (ActiveSkillController.Instance != null && ActiveSkillController.Instance.IsSingularityActive)
+            {
+                targetRadius *= GameManager.Instance.Config.singularityRadiusMultiplier;
+            }
             _currentVisualRadius = Mathf.Lerp(_currentVisualRadius, targetRadius, Mathf.Clamp01(Time.deltaTime * 10f));
 
             bool boostedAny = false;
@@ -195,6 +200,7 @@ namespace OneSecondDelivery.Interaction
                     _nodeSweepCooldowns[shop.NodeId] = Time.time + _config.auraSweepCooldown;
                     shop.NotifySweepEffect();
                     GameManager.Instance.NotifyOnboardingSweep();
+                    GameManager.Instance.NotifySweep();
                     FloatingTextManager.Instance?.ShowSweepText(shop.StackCenter + Vector3.up * 0.85f, "SWEEP!");
                     ProceduralAudioManager.Instance?.PlaySweepPop();
                 }
@@ -257,6 +263,10 @@ namespace OneSecondDelivery.Interaction
                 {
                     _nodeSweepCooldowns[hub.HubId] = Time.time + _config.auraSweepCooldown * 1.4f;
                     double baseReward = GameManager.Instance.GetPhaseBaseReward(phase) * 0.45d;
+                    if (ActiveSkillController.Instance != null)
+                    {
+                        baseReward *= ActiveSkillController.Instance.SingularityPriceMultiplier;
+                    }
                     GameManager.Instance.RegisterDelivery(
                         hub.HubPosition + Vector3.up * (2.5f * _config.GetPhaseScale(phase)),
                         swept,

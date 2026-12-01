@@ -54,7 +54,7 @@ namespace OneSecondDelivery.Core
     }
 
     /// <summary>
-    /// 39개 노드로 구성된 v2.0 스킬 데이터베이스.
+    /// 69개 노드로 구성된 v3.0 스킬 데이터베이스(기존 39 + E안 확장 30).
     /// 각 Phase의 핵심 강화를 마쳐야만 다음 맵 진출이 열리도록 선행 조건을 묶고,
     /// 6회 환생 (시뮬레이션 기준 40~90분) 볼륨에 맞춰 비용 커브를 재설계했다.
     /// </summary>
@@ -97,7 +97,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(0f, -540f),
                 Array.Empty<SkillId>(),
                 GamePhase.Neighborhood,
-                3, 180d, 2.8d));
+                5, 180d, 2.8d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockPhase2City,
@@ -128,7 +128,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(-120f, -180f),
                 new[] { SkillId.UnlockPhase2City },
                 GamePhase.City,
-                3, 22000d, 2.5d));
+                5, 22000d, 2.5d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockMotorcycle,
@@ -140,7 +140,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(120f, -180f),
                 new[] { SkillId.UnlockPhase2City },
                 GamePhase.City,
-                3, 68000d, 2.6d));
+                5, 68000d, 2.6d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockTruck,
@@ -152,7 +152,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(0f, -30f),
                 new[] { SkillId.UnlockEBike, SkillId.UnlockMotorcycle },
                 GamePhase.City,
-                3, 320000d, 2.7d));
+                5, 320000d, 2.7d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockPhase3National,
@@ -168,10 +168,11 @@ namespace OneSecondDelivery.Core
                     SkillId.CityFleetExpand,
                     SkillId.IgnoreTrafficLights,
                     SkillId.TrafficHack,
-                    SkillId.UndergroundHyperloop
+                    SkillId.UndergroundHyperloop,
+                    SkillId.PermitMetroB
                 },
                 GamePhase.City,
-                1, 3500000d, 1.0d));
+                1, 60000000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockTrailer,
@@ -183,7 +184,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(-120f, 290f),
                 new[] { SkillId.UnlockPhase3National },
                 GamePhase.National,
-                3, 2400000d, 2.6d));
+                5, 2400000d, 2.6d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockTrain,
@@ -195,7 +196,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(120f, 290f),
                 new[] { SkillId.UnlockPhase3National },
                 GamePhase.National,
-                3, 7500000d, 2.7d));
+                5, 7500000d, 2.7d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockPhase4Global,
@@ -211,10 +212,11 @@ namespace OneSecondDelivery.Core
                     SkillId.TrainCarExpansion,
                     SkillId.AutoConveyor,
                     SkillId.KtxExpress,
-                    SkillId.DroneAirdrop
+                    SkillId.DroneAirdrop,
+                    SkillId.PermitContinentalB
                 },
                 GamePhase.National,
-                1, 260000000d, 1.0d));
+                1, 34000000000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockShip,
@@ -226,7 +228,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(-120f, 600f),
                 new[] { SkillId.UnlockPhase4Global },
                 GamePhase.Global,
-                3, 350000000d, 2.8d));
+                5, 350000000d, 2.8d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockPlane,
@@ -238,7 +240,7 @@ namespace OneSecondDelivery.Core
                 new Vector2(120f, 600f),
                 new[] { SkillId.UnlockPhase4Global },
                 GamePhase.Global,
-                3, 1200000000d, 2.9d));
+                5, 1200000000d, 2.9d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockOrbitalRocket,
@@ -254,7 +256,8 @@ namespace OneSecondDelivery.Core
                     SkillId.GlobalFleetExpand,
                     SkillId.OrbitalRailgun,
                     SkillId.KtxExpress,
-                    SkillId.TrainCarExpansion
+                    SkillId.TrainCarExpansion,
+                    SkillId.PermitGlobalB
                 },
                 GamePhase.Global,
                 1, 600000000000d, 1.0d));
@@ -587,12 +590,449 @@ namespace OneSecondDelivery.Core
                 new[] { SkillId.GlobalFleetExpand },
                 GamePhase.Global,
                 1, 12000000000d, 1.0d));
+
+            // ─── 7. v3.0 E안: A-1 정비 계약 6종 (탈것 Lv.4~5 사다리 잠금) ───
+            Register(new SkillDefinition(
+                SkillId.BikeServiceContract,
+                "자전거 정비 계약",
+                "동네 정비소와 계약해 자전거 Lv.4~5 명장 개조를 열어줍니다.",
+                "[SERVICE CONTRACT]",
+                SkillBranch.FleetExpansion,
+                SkillIconKind.Gear,
+                new Vector2(-760f, -640f),
+                new[] { SkillId.UnlockBicycle },
+                GamePhase.Neighborhood,
+                1, 26000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.CityServiceContract,
+                "도시 정비 계약",
+                "도시 차량 정비 계약. 전기자전거·오토바이·1톤 트럭의 Lv.4~5 개조를 엽니다.",
+                "[SERVICE CONTRACT]",
+                SkillBranch.FleetExpansion,
+                SkillIconKind.Gear,
+                new Vector2(-760f, -510f),
+                new[] { SkillId.UnlockTruck },
+                GamePhase.City,
+                1, 260000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.MetroServiceContract,
+                "수도권 정비 계약",
+                "광역 밴·수도권 전철의 Lv.4~5 개조를 엽니다.",
+                "[SERVICE CONTRACT]",
+                SkillBranch.FleetExpansion,
+                SkillIconKind.Gear,
+                new Vector2(-760f, -380f),
+                new[] { SkillId.UnlockMetroVan },
+                GamePhase.Metro,
+                1, 4200000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.NationalServiceContract,
+                "전국 정비 계약",
+                "대형 트레일러·화물 열차의 Lv.4~5 개조를 엽니다.",
+                "[SERVICE CONTRACT]",
+                SkillBranch.FleetExpansion,
+                SkillIconKind.Gear,
+                new Vector2(-760f, -250f),
+                new[] { SkillId.UnlockTrain },
+                GamePhase.National,
+                1, 34000000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.ContinentalServiceContract,
+                "대륙 정비 계약",
+                "국제 화물열차·근해 컨테이너선의 Lv.4~5 개조를 엽니다.",
+                "[SERVICE CONTRACT]",
+                SkillBranch.FleetExpansion,
+                SkillIconKind.Gear,
+                new Vector2(-760f, -120f),
+                new[] { SkillId.UnlockContinentalTrain },
+                GamePhase.Continental,
+                1, 420000000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.GlobalServiceContract,
+                "글로벌 정비 계약",
+                "컨테이너선·화물 비행기의 Lv.4~5 개조를 엽니다.",
+                "[SERVICE CONTRACT]",
+                SkillBranch.FleetExpansion,
+                SkillIconKind.Gear,
+                new Vector2(-760f, 10f),
+                new[] { SkillId.UnlockPlane },
+                GamePhase.Global,
+                1, 9000000000d, 1.0d));
+
+            // ─── 8. v3.0 E안: A-2 중간 허가 5종 (회차당 Phase 게이트 4 → 6) ───
+            Register(new SkillDefinition(
+                SkillId.PermitCityB,
+                "도시 물류 허가",
+                "도시 물류 허가증. 수도권 진출의 필수 선행이며 허브 5곳·랜드마크 Lv.2를 요구합니다.",
+                "[PERMIT · 도시]",
+                SkillBranch.AutomationAndRules,
+                SkillIconKind.Stamp,
+                new Vector2(760f, -640f),
+                new[] { SkillId.UnlockTruck, SkillId.CityFleetExpand },
+                GamePhase.City,
+                1, 620000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.PermitMetroB,
+                "광역 운송 허가",
+                "광역 버스·전철 운송 허가. 전국 진출의 필수 선행입니다.",
+                "[PERMIT · 수도권]",
+                SkillBranch.AutomationAndRules,
+                SkillIconKind.Stamp,
+                new Vector2(760f, -510f),
+                new[] { SkillId.UnlockMetroRail, SkillId.MetroFleet },
+                GamePhase.Metro,
+                1, 9500000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.PermitNationalB,
+                "전국 운송 허가",
+                "전국 철도·고속도로 운송 허가. 대륙 진출의 필수 선행입니다.",
+                "[PERMIT · 전국]",
+                SkillBranch.AutomationAndRules,
+                SkillIconKind.Stamp,
+                new Vector2(760f, -380f),
+                new[] { SkillId.UnlockTrain, SkillId.TrainCarExpansion },
+                GamePhase.National,
+                1, 68000000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.PermitContinentalB,
+                "대륙 항로 허가",
+                "국제 열차·근해 항로 허가. 전세계 진출의 필수 선행입니다.",
+                "[PERMIT · 대륙]",
+                SkillBranch.AutomationAndRules,
+                SkillIconKind.Stamp,
+                new Vector2(760f, -250f),
+                new[] { SkillId.UnlockContinentalTrain, SkillId.ContinentalFleet },
+                GamePhase.Continental,
+                1, 900000000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.PermitGlobalB,
+                "글로벌 운송 허가",
+                "전 지구 항공·항해 허가. 궤도 로켓 프로젝트의 필수 선행입니다.",
+                "[PERMIT · 세계]",
+                SkillBranch.AutomationAndRules,
+                SkillIconKind.Stamp,
+                new Vector2(760f, -120f),
+                new[] { SkillId.UnlockPlane, SkillId.GlobalFleetExpand },
+                GamePhase.Global,
+                1, 21000000000d, 1.0d));
+
+            // ─── 9. v3.0 E안: A-3 경제 심화 5종 ───
+            Register(new SkillDefinition(
+                SkillId.FreightRate,
+                "운임 협상",
+                "화주와 직접 협상해 전역 단가를 레벨당 +9% 올립니다.",
+                "[ECONOMY +9%]",
+                SkillBranch.EconomyAndFever,
+                SkillIconKind.Coin,
+                new Vector2(-960f, -640f),
+                new[] { SkillId.OrderSurge },
+                GamePhase.City,
+                8, 120000d, 2.6d));
+
+            Register(new SkillDefinition(
+                SkillId.RouteDensity,
+                "노선 밀도",
+                "수도권 노선을 촘촘하게 깔아 허브 물량 +6%, 단가 +7%를 레벨당 얻습니다.",
+                "[DENSITY]",
+                SkillBranch.EconomyAndFever,
+                SkillIconKind.Hub,
+                new Vector2(-960f, -510f),
+                new[] { SkillId.MetroFleet },
+                GamePhase.Metro,
+                6, 2600000d, 2.5d));
+
+            Register(new SkillDefinition(
+                SkillId.BulkDiscount,
+                "대량 계약 할인",
+                "모든 스킬 구매 비용을 레벨당 -4% (최대 -16%) 깎습니다.",
+                "[COST -4%]",
+                SkillBranch.EconomyAndFever,
+                SkillIconKind.Conveyor,
+                new Vector2(-960f, -380f),
+                new[] { SkillId.AutoConveyor },
+                GamePhase.National,
+                4, 26000000d, 2.8d));
+
+            Register(new SkillDefinition(
+                SkillId.HubThroughput,
+                "허브 처리량",
+                "대륙 허브 처리량을 올려 허브 물량 +18%, 단가 +12%를 레벨당 얻습니다.",
+                "[THROUGHPUT]",
+                SkillBranch.EconomyAndFever,
+                SkillIconKind.Hub,
+                new Vector2(-960f, -250f),
+                new[] { SkillId.ContinentalFleet },
+                GamePhase.Continental,
+                5, 320000000d, 2.7d));
+
+            Register(new SkillDefinition(
+                SkillId.LandmarkRestore,
+                "랜드마크 복원",
+                "랜드마크 효과를 레벨당 +10%p 올리고 최대 레벨 상한을 Lv.5에서 Lv.8로 늘립니다.",
+                "[LANDMARK +10%p]",
+                SkillBranch.EconomyAndFever,
+                SkillIconKind.Star,
+                new Vector2(-960f, -120f),
+                new[] { SkillId.ComboLimitBreak },
+                GamePhase.Global,
+                3, 4800000000d, 2.9d));
+
+            // ─── 10. v3.0 E안: D-1 Phase 2.5 수도권 ───
+            Register(new SkillDefinition(
+                SkillId.UnlockMetro,
+                "수도권 진출 · 줌아웃",
+                "도시 물류 허가를 받고 도시 핵심 6종을 완성하면 서울 25구를 압축한 수도권 10허브로 줌아웃합니다.",
+                "[PHASE 2.5 UNLOCK]",
+                SkillBranch.CoreEvolution,
+                SkillIconKind.Metro,
+                new Vector2(-320f, 880f),
+                new[] {
+                    SkillId.UnlockTruck,
+                    SkillId.CityFleetExpand,
+                    SkillId.AiDispatch,
+                    SkillId.UndergroundHyperloop,
+                    SkillId.TrafficHack,
+                    SkillId.IgnoreTrafficLights,
+                    SkillId.PermitCityB
+                },
+                GamePhase.City,
+                1, 2600000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.UnlockMetroVan,
+                "광역 화물 밴",
+                "수도권 간선을 누비는 광역 화물 밴을 투입합니다 (속도 19, 적재 6).",
+                "[VEHICLE · METRO]",
+                SkillBranch.CoreEvolution,
+                SkillIconKind.Truck,
+                new Vector2(-470f, 980f),
+                new[] { SkillId.UnlockMetro },
+                GamePhase.Metro,
+                3, 1800000d, 2.6d));
+
+            Register(new SkillDefinition(
+                SkillId.UnlockMetroRail,
+                "수도권 전철",
+                "한강을 전철로 가로지르는 대용량 수도권 전철을 개통합니다 (속도 24, 적재 10).",
+                "[VEHICLE · METRO]",
+                SkillBranch.CoreEvolution,
+                SkillIconKind.Train,
+                new Vector2(-170f, 980f),
+                new[] { SkillId.UnlockMetro },
+                GamePhase.Metro,
+                3, 5400000d, 2.7d));
+
+            Register(new SkillDefinition(
+                SkillId.MetroFleet,
+                "광역 밴 편대",
+                "수도권 노선마다 광역 밴 대수를 늘립니다.",
+                "[FLEET · METRO]",
+                SkillBranch.FleetExpansion,
+                SkillIconKind.Hub,
+                new Vector2(-470f, 1080f),
+                new[] { SkillId.UnlockMetroVan },
+                GamePhase.Metro,
+                4, 2400000d, 2.5d));
+
+            Register(new SkillDefinition(
+                SkillId.MetroSupply,
+                "수도권 물량 확보",
+                "수도권 허브 물량과 단가를 함께 끌어올립니다.",
+                "[SUPPLY · METRO]",
+                SkillBranch.EconomyAndFever,
+                SkillIconKind.Conveyor,
+                new Vector2(-170f, 1080f),
+                new[] { SkillId.UnlockMetroVan },
+                GamePhase.Metro,
+                3, 3200000d, 2.6d));
+
+            // ─── 11. v3.0 E안: D-2 Phase 3.5 대륙 ───
+            Register(new SkillDefinition(
+                SkillId.UnlockContinental,
+                "대륙 진출 · 줌아웃",
+                "전국 운송 허가와 전국 핵심 6종을 완성하면 동아시아 12허브 대륙 지도로 줌아웃합니다.",
+                "[PHASE 3.5 UNLOCK]",
+                SkillBranch.CoreEvolution,
+                SkillIconKind.Globe,
+                new Vector2(320f, 880f),
+                new[] {
+                    SkillId.UnlockTrain,
+                    SkillId.TrainCarExpansion,
+                    SkillId.KtxExpress,
+                    SkillId.AutoConveyor,
+                    SkillId.DroneAirdrop,
+                    SkillId.FeverOverdrive,
+                    SkillId.PermitNationalB
+                },
+                GamePhase.National,
+                1, 1500000000d, 1.0d));
+
+            Register(new SkillDefinition(
+                SkillId.UnlockContinentalTrain,
+                "국제 화물열차",
+                "대륙을 가로지르는 국제 화물열차를 개통합니다 (속도 26, 적재 14).",
+                "[VEHICLE · CONTINENTAL]",
+                SkillBranch.CoreEvolution,
+                SkillIconKind.Train,
+                new Vector2(170f, 980f),
+                new[] { SkillId.UnlockContinental },
+                GamePhase.Continental,
+                3, 62000000d, 2.7d));
+
+            Register(new SkillDefinition(
+                SkillId.UnlockCoastalShip,
+                "근해 컨테이너선",
+                "동아시아 근해를 잇는 컨테이너선을 투입합니다 (속도 14, 적재 16).",
+                "[VEHICLE · CONTINENTAL]",
+                SkillBranch.CoreEvolution,
+                SkillIconKind.Ship,
+                new Vector2(470f, 980f),
+                new[] { SkillId.UnlockContinental },
+                GamePhase.Continental,
+                3, 180000000d, 2.8d));
+
+            Register(new SkillDefinition(
+                SkillId.ContinentalFleet,
+                "대륙 편대 증설",
+                "대륙 노선마다 국제 열차 편대를 늘립니다.",
+                "[FLEET · CONTINENTAL]",
+                SkillBranch.FleetExpansion,
+                SkillIconKind.Hub,
+                new Vector2(170f, 1080f),
+                new[] { SkillId.UnlockContinentalTrain },
+                GamePhase.Continental,
+                4, 96000000d, 2.6d));
+
+            Register(new SkillDefinition(
+                SkillId.ContinentalSupply,
+                "대륙 물량 확보",
+                "대륙 허브 물량과 단가를 함께 끌어올립니다.",
+                "[SUPPLY · CONTINENTAL]",
+                SkillBranch.EconomyAndFever,
+                SkillIconKind.Conveyor,
+                new Vector2(470f, 1080f),
+                new[] { SkillId.UnlockContinentalTrain },
+                GamePhase.Continental,
+                3, 150000000d, 2.7d));
+
+            // ─── 12. v3.0 E안: B 액티브 진화 4종 ───
+            Register(new SkillDefinition(
+                SkillId.CargoToss,
+                "집어 던지기",
+                "좌클릭 홀드로 가게 상자를 집어 목적지로 투척합니다. 거리·정확도에 비례해 정산 x1.8~3.5, 상자당 0.8초.",
+                "[ACTIVE · TOSS]",
+                SkillBranch.ActiveCursor,
+                SkillIconKind.Aura,
+                new Vector2(960f, -520f),
+                new[] { SkillId.AuraBoostPower },
+                GamePhase.Neighborhood,
+                2, 1500d, 2.8d));
+
+            Register(new SkillDefinition(
+                SkillId.SingularityCollapse,
+                "특이점 붕괴",
+                "우클릭 2.5초 홀드로 흡입 반경 x2.5, 흡입 상자당 단가 +6% (최대 +60%). 쿨 12초.",
+                "[ACTIVE · HOLD]",
+                SkillBranch.ActiveCursor,
+                SkillIconKind.Magnet,
+                new Vector2(960f, -390f),
+                new[] { SkillId.MagneticBlackhole },
+                GamePhase.City,
+                3, 1200000d, 2.9d));
+
+            Register(new SkillDefinition(
+                SkillId.FeverChain,
+                "피버 체인",
+                "피버 중 배달할 때마다 지속 +0.5초 (최대 25초), 종료 시 남은 시간 x2% 보너스 정산.",
+                "[ACTIVE · FEVER]",
+                SkillBranch.ActiveCursor,
+                SkillIconKind.Star,
+                new Vector2(960f, -260f),
+                new[] { SkillId.FeverOverdrive },
+                GamePhase.City,
+                3, 1500000d, 2.9d));
+
+            Register(new SkillDefinition(
+                SkillId.ViralFandom,
+                "브랜드 팬덤",
+                "바이럴 발동 콤보가 25 → 15로 내려가고, 발동 중 네 가게 전부에 황금 오라가 붙습니다.",
+                "[ACTIVE · VIRAL]",
+                SkillBranch.ActiveCursor,
+                SkillIconKind.Star,
+                new Vector2(960f, -130f),
+                new[] { SkillId.ViralReviewBoom },
+                GamePhase.Global,
+                2, 3200000000d, 3.0d));
+
         }
 
         private static void Register(SkillDefinition def)
         {
             OrderedList.Add(def);
             Map[def.Id] = def;
+        }
+
+        // ─── v3.0: 중간 허가의 '다른 스킬 최소 레벨' 조건 ───
+        // (SkillDefinition 생성자 시그니처는 시뮬레이터 파서 호환을 위해 그대로 두고, 표로 분리했다)
+        private static readonly Dictionary<SkillId, (SkillId skill, int level)[]> LevelGates =
+            new Dictionary<SkillId, (SkillId skill, int level)[]>
+            {
+                { SkillId.PermitCityB,        new[] { (SkillId.CityFleetExpand, 2), (SkillId.UnlockMotorcycle, 1) } },
+                { SkillId.PermitMetroB,       new[] { (SkillId.MetroFleet, 2), (SkillId.UnlockMetroVan, 2) } },
+                { SkillId.PermitNationalB,    new[] { (SkillId.TrainCarExpansion, 2), (SkillId.AutoConveyor, 1) } },
+                { SkillId.PermitContinentalB, new[] { (SkillId.ContinentalFleet, 2), (SkillId.UnlockContinentalTrain, 2) } },
+                { SkillId.PermitGlobalB,      new[] { (SkillId.GlobalFleetExpand, 2), (SkillId.UnlockShip, 2) } }
+            };
+
+        public static bool TryGetLevelGates(SkillId id, out (SkillId skill, int level)[] gates)
+        {
+            return LevelGates.TryGetValue(id, out gates);
+        }
+
+        /// <summary>탈것 Lv.4~5를 열어 주는 정비 계약 노드.</summary>
+        public static SkillId GetServiceContractFor(GamePhase phase)
+        {
+            return phase switch
+            {
+                GamePhase.Neighborhood => SkillId.BikeServiceContract,
+                GamePhase.City => SkillId.CityServiceContract,
+                GamePhase.Metro => SkillId.MetroServiceContract,
+                GamePhase.National => SkillId.NationalServiceContract,
+                GamePhase.Continental => SkillId.ContinentalServiceContract,
+                _ => SkillId.GlobalServiceContract
+            };
+        }
+
+        /// <summary>탈것 노드의 레벨 → 정비 계약이 필요한 단계인지 (Lv.4부터).</summary>
+        public static bool RequiresServiceContractForLevel(int nextLevel)
+        {
+            return nextLevel >= 4;
+        }
+
+        /// <summary>Phase 게이트(회차 스케일 ‘허가 갱신 ×1.5^환생’ 적용 대상).</summary>
+        public static bool IsPhaseGate(SkillId id)
+        {
+            return id == SkillId.UnlockPhase2City
+                || id == SkillId.UnlockMetro
+                || id == SkillId.UnlockPhase3National
+                || id == SkillId.UnlockContinental
+                || id == SkillId.UnlockPhase4Global;
+        }
+
+        /// <summary>게이트가 요구하는 체류 Phase(계약 하한을 채워야 하는 곳).</summary>
+        public static GamePhase GetGateSourcePhase(SkillId id)
+        {
+            SkillDefinition def = Get(id);
+            return def != null ? def.RequiredPhase : GamePhase.Neighborhood;
         }
     }
 }

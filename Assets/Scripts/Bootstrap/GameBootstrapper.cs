@@ -68,6 +68,9 @@ namespace OneSecondDelivery.Bootstrap
             var cursorAura = GetOrCreateChildComponent<CursorAuraController>("CursorAura");
             cursorAura.Initialize(config, worldMap, courierManager, routeNetwork, mainCam);
 
+            var activeSkills = GetOrCreateChildComponent<ActiveSkillController>("ActiveSkillController");
+            activeSkills.Initialize(config, worldMap, cursorAura, mainCam);
+
             var worldEvent = GetOrCreateChildComponent<WorldEventAndPolicyManager>("WorldEventAndPolicyManager");
             worldEvent.Initialize(config, mainCam);
 
@@ -76,6 +79,9 @@ namespace OneSecondDelivery.Bootstrap
 
             var skillTree = GetOrCreateChildComponent<SkillTreeUIController>("SkillTreeUI");
             skillTree.Initialize(config);
+
+            var progressionUi = GetOrCreateChildComponent<ProgressionUIController>("ProgressionUI");
+            progressionUi.Initialize(config);
 
             var titleAndEnding = GetOrCreateChildComponent<TitleAndEndingUIController>("TitleAndEndingUI");
             titleAndEnding.Initialize(config);

@@ -218,6 +218,16 @@ namespace OneSecondDelivery.Interaction
             }
 
             GameManager.Instance.RecordEventCleared(bonus);
+            // v3.0: 돌발 이벤트 완수도 Phase 계약(스윕/정산)과 계약 사다리 진행에 기여한다.
+            GameManager.Instance.NotifySweep(3);
+            GameManager.Instance.RegisterDelivery(
+                _eventPos + Vector3.up * 1.2f,
+                1,
+                GameManager.Instance.GetPhaseBaseReward(phase) * 0.5d,
+                wasBoosted: true,
+                isGolden: false,
+                phase,
+                playAudio: false);
             GameManager.Instance.PushToast($"돌발 임무 완수! +{NumberFormatter.FormatMoney(bonus)}", _config.phase4GoldColor);
             HideEvent();
         }

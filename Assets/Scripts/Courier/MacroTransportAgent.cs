@@ -206,10 +206,16 @@ namespace OneSecondDelivery.Courier
                 VehicleTier.Ship => 12.5f * scale,
                 VehicleTier.Plane => 29.0f * scale,
                 VehicleTier.OrbitalRocket => 75.0f * scale,
+                VehicleTier.MetroVan => 19.0f * scale,
+                VehicleTier.MetroRail => 24.0f * scale,
+                VehicleTier.IntlTrain => 26.0f * scale,
+                VehicleTier.CoastalShip => 14.0f * scale,
                 _ => 11.0f * scale
             };
 
             baseSpeed *= GameManager.Instance.GetVehicleSpeedMultiplier(_tier);
+            // 내수 거점: 이 허브에 연결된 노선 +25% 속도
+            baseSpeed *= Mathf.Max((float)_route.HubA.RouteSpeedMultiplier, (float)_route.HubB.RouteSpeedMultiplier);
 
             if (_route.Phase == GamePhase.City && GameManager.Instance.HasIgnoreTrafficLights)
             {
@@ -237,9 +243,17 @@ namespace OneSecondDelivery.Courier
                 VehicleTier.Ship => 12,
                 VehicleTier.Plane => 8,
                 VehicleTier.OrbitalRocket => 18,
+                VehicleTier.MetroVan => 6,
+                VehicleTier.MetroRail => 10,
+                VehicleTier.IntlTrain => 14,
+                VehicleTier.CoastalShip => 16,
                 _ => 3
             };
-            return baseCap + GameManager.Instance.GetVehicleBonusCapacity(_tier);
+            int cap = baseCap + GameManager.Instance.GetVehicleBonusCapacity(_tier);
+            // C-2 물량 왕 / C-3 적재 각인
+            cap = Mathf.Max(1, Mathf.RoundToInt(cap * (float)GameManager.Instance.VolumeMultiplier
+                * (1f + (float)(_config.engravingCapacityPerLevel * GameManager.Instance.GetEngravingLevel(EngravingId.Capacity)))));
+            return cap;
         }
 
         private void PickupFromHub(MacroHubNode hub)
@@ -253,6 +267,11 @@ namespace OneSecondDelivery.Courier
             int cap = GetCarryCapacityForTier();
             _carriedParcels = hub.TakeParcels(cap);
             _boostedOnLeg = _boostTimer > 0f;
+            // 환적 거점: 도착 대기 -20%
+            if (hub.WaitReduction > 0f)
+            {
+                _waitTimer = Mathf.Max(0f, _waitTimer - _waitTimer * hub.WaitReduction);
+            }
         }
 
         /// <summary>
@@ -305,7 +324,8 @@ namespace OneSecondDelivery.Courier
             }
 
             double baseReward = GameManager.Instance.GetPhaseBaseReward(_route.Phase)
-                              * GameManager.Instance.GetVehicleRevenueMultiplier(_tier);
+                              * GameManager.Instance.GetVehicleRevenueMultiplier(_tier)
+                              * GameManager.Instance.GetHubPriceMultiplier(arrivedHub.HubId);
             if (_tier == VehicleTier.Bicycle)
             {
                 baseReward *= 0.45d;
@@ -608,6 +628,10 @@ namespace OneSecondDelivery.Courier
                 VehicleTier.Ship => phaseScale * 1.45f,
                 VehicleTier.Plane => phaseScale * 1.55f,
                 VehicleTier.OrbitalRocket => phaseScale * 1.95f,
+                VehicleTier.MetroVan => phaseScale * 1.30f,
+                VehicleTier.MetroRail => phaseScale * 1.35f,
+                VehicleTier.IntlTrain => phaseScale * 1.40f,
+                VehicleTier.CoastalShip => phaseScale * 1.45f,
                 _ => phaseScale
             };
         }

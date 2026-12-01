@@ -10,7 +10,12 @@ namespace OneSecondDelivery.Map
         CityRoad = 0,
         NationalRail = 1,
         GlobalSea = 2,
-        GlobalAir = 3
+        GlobalAir = 3,
+        // v3.0 신규 Phase 노선 (ordinal 보존을 위해 끝에 append)
+        MetroRoad = 4,        // 수도권 도로
+        MetroRailLine = 5,    // 수도권 전철
+        ContinentalRail = 6,  // 국제 화물열차
+        CoastalSea = 7        // 근해 컨테이너 항로
     }
 
     /// <summary>
@@ -52,7 +57,11 @@ namespace OneSecondDelivery.Map
             _baseColor = kind switch
             {
                 MacroRouteKind.CityRoad => config.phase2OrangeColor,
+                MacroRouteKind.MetroRoad => config.metroCyanColor,
+                MacroRouteKind.MetroRailLine => config.metroCyanColor,
                 MacroRouteKind.NationalRail => config.phase3RedColor,
+                MacroRouteKind.ContinentalRail => config.continentalPurpleColor,
+                MacroRouteKind.CoastalSea => config.phase4BlueColor,
                 MacroRouteKind.GlobalSea => config.phase4BlueColor,
                 MacroRouteKind.GlobalAir => config.phase4GoldColor,
                 _ => config.mintPrimaryColor
@@ -81,6 +90,9 @@ namespace OneSecondDelivery.Map
                 MacroRouteKind.GlobalSea => dist * 0.14f * ((HubA.HubId + HubB.HubId) % 2 == 0 ? 1f : -1f),
                 MacroRouteKind.GlobalAir => dist * 0.08f * ((HubA.HubId + HubB.HubId) % 2 == 0 ? -1f : 1f),
                 MacroRouteKind.NationalRail => dist * 0.07f * ((HubA.HubId + HubB.HubId) % 2 == 0 ? 1f : -1f),
+                MacroRouteKind.MetroRailLine => dist * 0.03f * ((HubA.HubId + HubB.HubId) % 2 == 0 ? 1f : -1f),
+                MacroRouteKind.ContinentalRail => dist * 0.05f * ((HubA.HubId + HubB.HubId) % 2 == 0 ? 1f : -1f),
+                MacroRouteKind.CoastalSea => dist * 0.10f * ((HubA.HubId + HubB.HubId) % 2 == 0 ? 1f : -1f),
                 _ => 0f
             };
 

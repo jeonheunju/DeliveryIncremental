@@ -21,9 +21,16 @@ namespace OneSecondDelivery.Core
     }
 
     [Serializable]
+    public sealed class HubSpecializationSaveEntry
+    {
+        public int hubId;
+        public int specialization;
+    }
+
+    [Serializable]
     public sealed class GameSaveData
     {
-        public int version = 2;
+        public int version = 3;
         public double money;
         public double totalEarned;
         public double lifetimeEarned;
@@ -49,22 +56,38 @@ namespace OneSecondDelivery.Core
         public List<SkillSaveEntry> skills = new List<SkillSaveEntry>();
         public List<int> unlockedCityHubIds = new List<int>();
         public List<MacroRouteSaveEntry> routes = new List<MacroRouteSaveEntry>();
+
+        // v3.0 E안 메타 상태 (특화 루트·각인·계약 사다리·Phase 계약·거점 특화)
+        public int route;
+        public bool routeRerollUsed;
+        public List<int> engravingLevels = new List<int>();
+        public int engravingSpentPoints;
+        public int contractSeals;
+        public int completedContracts;
+        public int ladderCostDiscountSteps;
+        public List<float> contractLadderProgress = new List<float>();
+        public List<int> contractLadderCompleted = new List<int>();
+        public List<float> phaseBoardStay = new List<float>();
+        public List<float> phaseBoardProgress = new List<float>();
+        public List<HubSpecializationSaveEntry> hubSpecializations = new List<HubSpecializationSaveEntry>();
     }
 
     /// <summary>
-    /// JSON 기반 로컬 세이브/로드 관리자 (v2.0 환생·특허·정책·랜드마크 포함).
+    /// JSON 기반 로컬 세이브/로드 관리자 (v3.0: 6단계 Phase·E안 메타 포함, v2/v1 자동 마이그레이션).
     /// </summary>
     public static class SaveLoadManager
     {
-        private const string FileName = "one_second_delivery_save_v2.json";
+        private const string FileName = "one_second_delivery_save_v3.json";
+        private const string LegacyV2FileName = "one_second_delivery_save_v2.json";
         private const string LegacyV1FileName = "one_second_delivery_save_v1.json";
 
         public static string SaveFilePath => Path.Combine(Application.persistentDataPath, FileName);
+        public static string LegacyV2FilePath => Path.Combine(Application.persistentDataPath, LegacyV2FileName);
         public static string LegacyV1FilePath => Path.Combine(Application.persistentDataPath, LegacyV1FileName);
 
         public static bool HasSaveFile()
         {
-            return File.Exists(SaveFilePath) || File.Exists(LegacyV1FilePath);
+            return File.Exists(SaveFilePath) || File.Exists(LegacyV2FilePath) || File.Exists(LegacyV1FilePath);
         }
 
         public static void Save(GameSaveData data)
@@ -103,19 +126,72 @@ namespace OneSecondDelivery.Core
 
         public static bool TryLoad(out GameSaveData data)
         {
-            if (TryLoadFile(SaveFilePath, out data)) return true;
+            if (TryLoadFile(SaveFilePath, out data))
+            {
+                return true;
+            }
 
-            // v2로 파일명이 바뀌며 v1 세이브가 고아가 되던 문제: v1 파일을 읽어 v2로 승격한다.
+            // v3로 파일명이 바뀌며 v2 세이브가 고아가 되던 문제: v2 파일을 읽어 v3로 승격한다.
+            if (TryLoadFile(LegacyV2FilePath, out data))
+            {
+                data.version = 3;
+                Save(data);
+                Debug.Log("[SaveLoadManager] v2 세이브를 v3로 마이그레이션했습니다.");
+                return true;
+            }
+
             if (TryLoadFile(LegacyV1FilePath, out data))
             {
-                data.version = 2;
+                data.version = 3;
                 Save(data);
-                Debug.Log("[SaveLoadManager] v1 세이브를 v2로 마이그레이션했습니다.");
+                Debug.Log("[SaveLoadManager] v1 세이브를 v3로 마이그레이션했습니다.");
                 return true;
             }
 
             data = null;
             return false;
+        }
+
+        /// <summary>
+        /// v2(4단계) → v3(6단계) 세이브 마이그레이션.
+        /// GamePhase 중간 삽입으로 v2의 2(전국)/3(세계)은 v3의 3(전국)/5(세계)로 밀려났다.
+        /// </summary>
+        public static bool MigrateLegacyPhaseIndexes(GameSaveData data)
+        {
+            if (data == null || data.version >= 3) return false;
+            data.highestPhase = RemapPhase(data.highestPhase);
+            if (data.landmarkLevels != null && data.landmarkLevels.Count > 0)
+            {
+                var remapped = new int[6];
+                for (int i = 0; i < data.landmarkLevels.Count && i < 4; i++)
+                {
+                    remapped[RemapPhase(i)] = data.landmarkLevels[i];
+                }
+                data.landmarkLevels.Clear();
+                for (int i = 0; i < remapped.Length; i++) data.landmarkLevels.Add(remapped[i]);
+            }
+            if (data.routes != null)
+            {
+                for (int i = 0; i < data.routes.Count; i++)
+                {
+                    data.routes[i].phase = RemapPhase(data.routes[i].phase);
+                }
+            }
+            data.version = 3;
+            return true;
+        }
+
+        /// <summary>v2 Phase(0~3) → v3 Phase(0,1,3,5).</summary>
+        public static int RemapPhase(int legacyPhase)
+        {
+            return legacyPhase switch
+            {
+                0 => 0,
+                1 => 1,
+                2 => 3,
+                3 => 5,
+                _ => 5
+            };
         }
 
         private static bool TryLoadFile(string path, out GameSaveData data)
@@ -145,6 +221,10 @@ namespace OneSecondDelivery.Core
                 if (File.Exists(SaveFilePath))
                 {
                     File.Delete(SaveFilePath);
+                }
+                if (File.Exists(LegacyV2FilePath))
+                {
+                    File.Delete(LegacyV2FilePath);
                 }
                 if (File.Exists(LegacyV1FilePath))
                 {

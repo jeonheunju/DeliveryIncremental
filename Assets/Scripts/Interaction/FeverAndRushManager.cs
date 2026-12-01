@@ -22,10 +22,15 @@ namespace OneSecondDelivery.Interaction
 
         private float _rushCooldownTimer;
         private float _darkBlend;
+        private float _chainExtendedSeconds;
+        private int _chainDeliveries;
 
         public bool IsFeverActive { get; private set; }
         public float FeverCharge { get; private set; }
         public float FeverTimeRemaining { get; private set; }
+        /// <summary>B [피버 체인]으로 늘어난 지속시간(초) — HUD 표시용.</summary>
+        public float FeverChainBonusSeconds => _chainExtendedSeconds;
+        public int FeverChainDeliveries => _chainDeliveries;
         public float FeverMaxDuration => _config != null ? _config.feverDurationSeconds + (GameManager.Instance != null ? GameManager.Instance.FeverOverdriveLevel * 3f : 0f) : 10f;
 
         public bool IsRushActive { get; private set; }
@@ -103,8 +108,11 @@ namespace OneSecondDelivery.Interaction
             IsFeverActive = true;
             FeverCharge = 0f;
             FeverTimeRemaining = FeverMaxDuration;
+            _chainExtendedSeconds = 0f;
+            _chainDeliveries = 0;
 
             ProceduralAudioManager.Instance?.PlayFeverActivate();
+            GameManager.Instance?.NotifyFeverActivated();
             CameraRigController.Instance?.AddShake(0.25f, 0.28f);
             GameManager.Instance?.PushToast("★ NEON FEVER 발동! (수익 & 속도 대폭 증가!)", _config.boostedRouteLineColor);
             return true;
@@ -151,7 +159,9 @@ namespace OneSecondDelivery.Interaction
                     {
                         GamePhase.Neighborhood => "점심시간 주문 폭주!",
                         GamePhase.City => "퇴근길 도심 러시!",
+                        GamePhase.Metro => "수도권 출근길 전철 러시!",
                         GamePhase.National => "명절 전국 물류 대목!",
+                        GamePhase.Continental => "동아시아 연휴 특수!",
                         _ => "글로벌 블랙프라이데이!"
                     };
                     GameManager.Instance.PushToast(
@@ -170,7 +180,44 @@ namespace OneSecondDelivery.Interaction
             {
                 IsFeverActive = false;
                 FeverTimeRemaining = 0f;
+
+                // B [피버 체인] 종료 보너스 = 남은 시간 x2%
+                GameManager gm = GameManager.Instance;
+                if (gm != null && gm.GetSkillLevel(SkillId.FeverChain) > 0 && _chainDeliveries > 0)
+                {
+                    double bonus = _config.feverChainEndBonusRatio * _chainDeliveries * gm.CurrentDps
+                        * gm.ActiveEffectMultiplier;
+                    if (bonus >= 1d)
+                    {
+                        gm.AddDirectMoney(bonus);
+                        gm.PushToast($"피버 체인 정산 +{NumberFormatter.FormatMoney(bonus)} ({_chainDeliveries}건 체인)", _config.boostedRouteLineColor);
+                    }
+                }
+
+                _chainExtendedSeconds = 0f;
+                _chainDeliveries = 0;
             }
+        }
+
+        /// <summary>B [피버 체인]: 피버 중 배달마다 지속 +0.5초 (최대 25초). RegisterDelivery에서 호출된다.</summary>
+        public void ExtendFeverChain()
+        {
+            if (!IsFeverActive || _config == null) return;
+            GameManager gm = GameManager.Instance;
+            if (gm == null) return;
+
+            int lvl = gm.GetSkillLevel(SkillId.FeverChain);
+            if (lvl <= 0) return;
+
+            float cap = _config.feverChainMaxDuration;
+            float maxAdd = Mathf.Max(0f, cap - FeverMaxDuration);
+            if (_chainExtendedSeconds >= maxAdd) return;
+
+            float extend = _config.feverChainExtendPerDelivery * lvl;
+            float add = Mathf.Min(extend, maxAdd - _chainExtendedSeconds);
+            _chainExtendedSeconds += add;
+            FeverTimeRemaining += add;
+            _chainDeliveries++;
         }
 
         private void UpdateThemeBlend()

@@ -83,6 +83,8 @@ namespace OneSecondDelivery.Visuals
                 SkillIconKind.Magnet => Mathf.Min(SdRing(p, 0.62f, 0.14f), SdRoundedBox(p - new Vector2(0f, -0.32f), new Vector2(0.55f, 0.20f), 0.05f)),
                 SkillIconKind.Portal => Mathf.Min(SdRing(p, 0.70f, 0.09f), SdRing(p, 0.38f, 0.08f)),
                 SkillIconKind.Patent => Mathf.Min(SdStar5(p, 0.66f, 0.30f), SdRing(p, 0.78f, 0.06f)),
+                SkillIconKind.Metro => EvaluateMetro(p),
+                SkillIconKind.Stamp => EvaluateStamp(p),
                 _ => SdCircle(p, 0.55f)
             };
         }
@@ -249,6 +251,26 @@ namespace OneSecondDelivery.Visuals
             float box1 = SdRoundedBox(p - new Vector2(-0.30f, 0.12f), new Vector2(0.20f, 0.20f), 0.04f);
             float box2 = SdRoundedBox(p - new Vector2(0.26f, 0.12f), new Vector2(0.20f, 0.20f), 0.04f);
             return Mathf.Min(track, Mathf.Min(box1, box2));
+        }
+
+        // ─── 2D SDF Primitives ───
+        // 수도권 전철 아이콘: 둥근 박스 차체 + 바퀴 2개 + 선로
+        private static float EvaluateMetro(Vector2 p)
+        {
+            float body = SdRoundedBox(p - new Vector2(0f, 0.12f), new Vector2(0.52f, 0.34f), 0.12f);
+            float w1 = SdCircle(p - new Vector2(-0.28f, -0.34f), 0.12f);
+            float w2 = SdCircle(p - new Vector2(0.28f, -0.34f), 0.12f);
+            float rail = SdSegment(p, new Vector2(-0.68f, -0.58f), new Vector2(0.68f, -0.58f), 0.06f);
+            return Mathf.Min(Mathf.Min(body, w1), Mathf.Min(w2, rail));
+        }
+
+        // 허가 인장 아이콘: 원형 링 + 중앙 체크
+        private static float EvaluateStamp(Vector2 p)
+        {
+            float ring = SdRing(p, 0.62f, 0.10f);
+            float stem = SdSegment(p, new Vector2(-0.24f, 0.02f), new Vector2(-0.04f, -0.24f), 0.09f);
+            float tick = SdSegment(p, new Vector2(-0.04f, -0.24f), new Vector2(0.30f, 0.26f), 0.09f);
+            return Mathf.Min(ring, Mathf.Min(stem, tick));
         }
 
         // ─── 2D SDF Primitives ───

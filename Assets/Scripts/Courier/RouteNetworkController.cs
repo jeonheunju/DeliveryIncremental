@@ -8,7 +8,7 @@ using UnityEngine;
 namespace OneSecondDelivery.Courier
 {
     /// <summary>
-    /// Phase 2~4 노선 건설, 마우스 드래그 노선 연결, 매크로 운송 에이전트 스폰 및 비가시 Phase 패시브 DPS 계산을 총괄한다.
+    /// Phase 2~6(도시·수도권·전국·대륙·세계) 노선 건설, 마우스 드래그 노선 연결, 매크로 운송 에이전트 스폰 및 비가시 Phase 패시브 DPS 계산을 총괄한다.
     /// </summary>
     public sealed class RouteNetworkController : MonoBehaviour
     {
@@ -135,6 +135,7 @@ namespace OneSecondDelivery.Courier
                         if (hitHub.TryBuildWithMoney())
                         {
                             AutoConnectNewlyBuiltCityHub(hitHub);
+                            GameManager.Instance?.NotifyHubConnected(newlyBuilt: true);
                         }
                         else
                         {
@@ -235,11 +236,31 @@ namespace OneSecondDelivery.Courier
             {
                 CreateRouteByHubIds(GamePhase.City, 200, 201, MacroRouteKind.CityRoad);
             }
+            else if (phase == GamePhase.Metro)
+            {
+                CreateRouteByHubIds(GamePhase.Metro, 500, 501, MacroRouteKind.MetroRailLine);
+                CreateRouteByHubIds(GamePhase.Metro, 500, 502, MacroRouteKind.MetroRailLine);
+                CreateRouteByHubIds(GamePhase.Metro, 500, 503, MacroRouteKind.MetroRoad);
+            }
             else if (phase == GamePhase.National)
             {
                 CreateRouteByHubIds(GamePhase.National, 300, 303, MacroRouteKind.NationalRail);
                 CreateRouteByHubIds(GamePhase.National, 303, 306, MacroRouteKind.NationalRail);
                 CreateRouteByHubIds(GamePhase.National, 300, 301, MacroRouteKind.NationalRail);
+            }
+            else if (phase == GamePhase.Continental)
+            {
+                CreateRouteByHubIds(GamePhase.Continental, 600, 601, MacroRouteKind.ContinentalRail);
+                CreateRouteByHubIds(GamePhase.Continental, 600, 602, MacroRouteKind.ContinentalRail);
+                CreateRouteByHubIds(GamePhase.Continental, 600, 607, MacroRouteKind.CoastalSea);
+                // 특허 7 [대륙 항로 인가]: 대륙 노선 4개 자동 개설
+                if (GameManager.Instance != null && GameManager.Instance.HasRebirthPerk(RebirthPerkId.ContinentalCharter))
+                {
+                    CreateRouteByHubIds(GamePhase.Continental, 602, 604, MacroRouteKind.ContinentalRail);
+                    CreateRouteByHubIds(GamePhase.Continental, 601, 610, MacroRouteKind.ContinentalRail);
+                    CreateRouteByHubIds(GamePhase.Continental, 603, 605, MacroRouteKind.ContinentalRail);
+                    CreateRouteByHubIds(GamePhase.Continental, 603, 606, MacroRouteKind.CoastalSea);
+                }
             }
             else if (phase == GamePhase.Global)
             {
@@ -279,7 +300,7 @@ namespace OneSecondDelivery.Courier
 
             if (net.Phase == GamePhase.City)
             {
-                int fleetCount = 1 + gm.GetSkillLevel(SkillId.CityFleetExpand);
+                int fleetCount = 1 + gm.GetSkillLevel(SkillId.CityFleetExpand) + gm.GetVehicleFleetBonus(VehicleTier.EBike);
                 if (gm.GetSkillLevel(SkillId.UnlockEBike) > 0)
                 {
                     EnsureRouteAgentTier(net, route, VehicleTier.EBike, fleetCount);
@@ -292,18 +313,41 @@ namespace OneSecondDelivery.Courier
                 if (gm.GetSkillLevel(SkillId.UnlockMotorcycle) > 0) EnsureRouteAgentTier(net, route, VehicleTier.Motorcycle, fleetCount);
                 if (gm.GetSkillLevel(SkillId.UnlockTruck) > 0) EnsureRouteAgentTier(net, route, VehicleTier.Truck, Mathf.Max(1, fleetCount - 1));
             }
+            else if (net.Phase == GamePhase.Metro)
+            {
+                int fleet = Mathf.Max(1, Mathf.RoundToInt((1 + gm.GetSkillLevel(SkillId.MetroFleet)) * (float)gm.VolumeMultiplier));
+                fleet += gm.GetVehicleFleetBonus(VehicleTier.MetroVan);
+                EnsureRouteAgentTier(net, route, VehicleTier.MetroVan, fleet);
+                if (gm.GetSkillLevel(SkillId.UnlockMetroRail) > 0)
+                {
+                    EnsureRouteAgentTier(net, route, VehicleTier.MetroRail, Mathf.Max(1, fleet - 1) + gm.GetVehicleFleetBonus(VehicleTier.MetroRail));
+                }
+            }
             else if (net.Phase == GamePhase.National)
             {
                 if (gm.GetSkillLevel(SkillId.UnlockTrailer) > 0)
                 {
-                    EnsureRouteAgentTier(net, route, VehicleTier.Trailer, 1);
+                    EnsureRouteAgentTier(net, route, VehicleTier.Trailer, 1 + gm.GetVehicleFleetBonus(VehicleTier.Trailer));
                 }
                 else
                 {
-                    EnsureRouteAgentTier(net, route, VehicleTier.Truck, 1);
+                    EnsureRouteAgentTier(net, route, VehicleTier.Truck, 1 + gm.GetVehicleFleetBonus(VehicleTier.Truck));
                 }
 
-                if (gm.GetSkillLevel(SkillId.UnlockTrain) > 0) EnsureRouteAgentTier(net, route, VehicleTier.Train, 1);
+                if (gm.GetSkillLevel(SkillId.UnlockTrain) > 0)
+                {
+                    EnsureRouteAgentTier(net, route, VehicleTier.Train, 1 + gm.GetVehicleFleetBonus(VehicleTier.Train));
+                }
+            }
+            else if (net.Phase == GamePhase.Continental)
+            {
+                int fleet = Mathf.Max(1, Mathf.RoundToInt((1 + gm.GetSkillLevel(SkillId.ContinentalFleet)) * (float)gm.VolumeMultiplier));
+                fleet += gm.GetVehicleFleetBonus(VehicleTier.IntlTrain);
+                EnsureRouteAgentTier(net, route, VehicleTier.IntlTrain, fleet);
+                if (gm.GetSkillLevel(SkillId.UnlockCoastalShip) > 0)
+                {
+                    EnsureRouteAgentTier(net, route, VehicleTier.CoastalShip, Mathf.Max(1, fleet - 1) + gm.GetVehicleFleetBonus(VehicleTier.CoastalShip));
+                }
             }
             else if (net.Phase == GamePhase.Global)
             {
@@ -426,28 +470,36 @@ namespace OneSecondDelivery.Courier
                 passive += throughput2 * baseReward * avgRevenue;
             }
 
+            // C-2 특화 루트: 자동화 제국 x1.6 / 손맛 장인 x0.85
+            passive *= gm.RouteAutomationMultiplier;
             gm.SetPassiveHiddenPhaseDps(passive);
         }
 
         private static double GetHubSupplyPerSecond(GamePhase phase)
         {
+            GameConfig cfg = GameManager.Instance != null ? GameManager.Instance.Config : null;
             float interval = phase switch
             {
                 GamePhase.City => 1.65f,
+                GamePhase.Metro => cfg != null ? cfg.metroHubSpawnInterval : 1.50f,
                 GamePhase.National => 1.35f,
+                GamePhase.Continental => cfg != null ? cfg.continentalHubSpawnInterval : 1.25f,
                 GamePhase.Global => 1.10f,
                 _ => 1.65f
             };
-            int batch = phase switch
+            float batch = phase switch
             {
-                GamePhase.City => 1,
-                GamePhase.National => 2,
-                GamePhase.Global => 3,
-                _ => 1
+                GamePhase.City => 1f,
+                GamePhase.Metro => cfg != null ? cfg.metroHubSpawnBatch : 1.5f,
+                GamePhase.National => 2f,
+                GamePhase.Continental => cfg != null ? cfg.continentalHubSpawnBatch : 2.5f,
+                GamePhase.Global => 3f,
+                _ => 1f
             };
             GameManager gm = GameManager.Instance;
             double orderMult = gm != null ? gm.OrderSpawnMultiplier : 1d;
-            return (batch / interval) * orderMult;
+            double supplyMult = gm != null ? gm.GetPhaseSupplyMultiplier(phase) : 1d;
+            return (batch / interval) * orderMult * supplyMult;
         }
 
         private bool HasRouteBetween(GamePhase phase, MacroHubNode a, MacroHubNode b)
@@ -467,7 +519,19 @@ namespace OneSecondDelivery.Courier
         private static MacroRouteKind DetermineRouteKind(GamePhase phase, MacroHubNode a, MacroHubNode b)
         {
             if (phase == GamePhase.City) return MacroRouteKind.CityRoad;
+            if (phase == GamePhase.Metro)
+            {
+                return (Vector3.Distance(a.HubPosition, b.HubPosition) > 45f)
+                    ? MacroRouteKind.MetroRailLine
+                    : MacroRouteKind.MetroRoad;
+            }
             if (phase == GamePhase.National) return MacroRouteKind.NationalRail;
+            if (phase == GamePhase.Continental)
+            {
+                return (a.IsCoastalPort && b.IsCoastalPort && Vector3.Distance(a.HubPosition, b.HubPosition) < 90f)
+                    ? MacroRouteKind.CoastalSea
+                    : MacroRouteKind.ContinentalRail;
+            }
             return (a.IsCoastalPort && b.IsCoastalPort && Vector3.Distance(a.HubPosition, b.HubPosition) < 420f)
                 ? MacroRouteKind.GlobalSea
                 : MacroRouteKind.GlobalAir;

@@ -10,7 +10,7 @@ using UnityEngine.Rendering.Universal;
 namespace OneSecondDelivery.Interaction
 {
     /// <summary>
-    /// 4단계 심리스 줌아웃, WASD/우클릭 패닝, Phase 전환 애니메이션 및 15초 타임랩스 엔딩 카메라를 제어한다.
+    /// 6단계 심리스 줌아웃, WASD/우클릭 패닝, Phase 전환 애니메이션 및 14.5초 타임랩스 엔딩 카메라를 제어한다.
     /// </summary>
     public sealed class CameraRigController : MonoBehaviour
     {
@@ -157,7 +157,9 @@ namespace OneSecondDelivery.Interaction
             {
                 GamePhase.Neighborhood => 110f,
                 GamePhase.City => 320f,
+                GamePhase.Metro => 520f,
                 GamePhase.National => 750f,
+                GamePhase.Continental => 1250f,
                 GamePhase.Global => 1900f,
                 _ => 260f
             };
@@ -195,11 +197,13 @@ namespace OneSecondDelivery.Interaction
                 return;
             }
 
-            // 숫자키 1~4로 해금된 Phase 즉시 시점 전환
+            // 숫자키 1~6으로 해금된 Phase 즉시 시점 전환
             if (InputAdapter.GetKeyDown(KeyCode.Alpha1)) GameManager.Instance.SetViewingPhase(GamePhase.Neighborhood);
             if (InputAdapter.GetKeyDown(KeyCode.Alpha2)) GameManager.Instance.SetViewingPhase(GamePhase.City);
-            if (InputAdapter.GetKeyDown(KeyCode.Alpha3)) GameManager.Instance.SetViewingPhase(GamePhase.National);
-            if (InputAdapter.GetKeyDown(KeyCode.Alpha4)) GameManager.Instance.SetViewingPhase(GamePhase.Global);
+            if (InputAdapter.GetKeyDown(KeyCode.Alpha3)) GameManager.Instance.SetViewingPhase(GamePhase.Metro);
+            if (InputAdapter.GetKeyDown(KeyCode.Alpha4)) GameManager.Instance.SetViewingPhase(GamePhase.National);
+            if (InputAdapter.GetKeyDown(KeyCode.Alpha5)) GameManager.Instance.SetViewingPhase(GamePhase.Continental);
+            if (InputAdapter.GetKeyDown(KeyCode.Alpha6)) GameManager.Instance.SetViewingPhase(GamePhase.Global);
 
             HandlePanAndZoomInput();
         }

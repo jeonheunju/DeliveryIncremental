@@ -60,6 +60,20 @@ namespace OneSecondDelivery.Map
             _pool = pool;
         }
 
+        /// <summary>풀에 즉시 반납한다 (집어 던지기로 상자를 들어낼 때 사용).</summary>
+        public void ReturnToPool()
+        {
+            _state = MotionState.Idle;
+            if (_pool != null)
+            {
+                _pool.Release(this);
+            }
+            else
+            {
+                gameObject.SetActive(false);
+            }
+        }
+
         public void PlaceInStack(Vector3 targetPos, float yawDegrees = 0f)
         {
             _state = MotionState.Placing;

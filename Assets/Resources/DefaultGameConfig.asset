@@ -78,12 +78,16 @@ MonoBehaviour:
   phaseDistances:
   - 54
   - 138
+  - 232
   - 365
+  - 600
   - 1080
   phaseScaleFactors:
   - 1
   - 2.8
+  - 3.4
   - 7.4
+  - 10.5
   - 16.5
   walkSpeed: 3.8
   bicycleSpeed: 8.8
@@ -101,6 +105,43 @@ MonoBehaviour:
   phase4BaseReward: 4200
   rocketBaseReward: 450000
   fastDemoMultiplier: 3
+  metroBaseReward: 90
+  continentalBaseReward: 950
+  metroHubSpawnInterval: 1.5
+  continentalHubSpawnInterval: 1.25
+  metroHubSpawnBatch: 1.5
+  continentalHubSpawnBatch: 2.5
+  permitRenewalAlpha: 1.5
+  contractStayMinSeconds: 570
+  contractStayRequiredCount: 6
+  cargoTossBaseMultiplier: 1.8
+  cargoTossMaxMultiplier: 3.5
+  cargoTossHoldSeconds: 0.8
+  singularityHoldSeconds: 2.5
+  singularityCooldown: 12
+  singularityRadiusMultiplier: 2.5
+  singularityPricePerParcel: 0.06
+  feverChainExtendPerDelivery: 0.5
+  feverChainMaxDuration: 25
+  feverChainEndBonusRatio: 0.02
+  viralFandomComboThreshold: 15
+  routeAutoDpsMultiplier: 1.6
+  routeAutoActivePenalty: 0.7
+  routeActiveMultiplier: 1.5
+  routeAutoPenalty: 0.85
+  routeVolumeMultiplier: 1.4
+  routeVolumeSpeedPenalty: 0.9
+  engravingRevenuePerLevel: 0.06
+  engravingSpeedPerLevel: 0.04
+  engravingCapacityPerLevel: 0.08
+  engravingActivePerLevel: 0.07
+  engravingStartupRatioPerLevel: 0.005
+  engravingMaxLevel: 10
+  contractSealMultiplier: 1.04
+  hubExportPriceBonus: 0.35
+  hubTransshipSupplyBonus: 0.4
+  hubTransshipWaitReduction: 0.2
+  hubDomesticSpeedBonus: 0.25
   baseAuraRadius: 4.8
   auraRadiusPerLevel: 1.15
   baseAuraSpeedMultiplier: 2.7

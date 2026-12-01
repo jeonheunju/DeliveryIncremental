@@ -41,15 +41,15 @@ namespace OneSecondDelivery.Editor
         }
 
         /// <summary>
-        /// Unity -batchmode -executeMethod 용 씬/에셋 구성, 39개 스킬 DAG, 4단계 진행 및 세이브/로드 스모크 검증.
+        /// Unity -batchmode -executeMethod 용 씬/에셋 구성, 69개 스킬 DAG, 6단계 진행 및 세이브/로드 스모크 검증.
         /// </summary>
         public static void VerifyRuntimeSmokeBatch()
         {
-            // 1. SkillDatabase 39개 노드 DAG & 순환 참조 무결성 검증
+            // 1. SkillDatabase 69개 노드(v2.6 39 + E안 30) DAG & 순환 참조 무결성 검증
             var skills = SkillDatabase.AllSkills;
-            if (skills.Count != 39)
+            if (skills.Count != 69)
             {
-                throw new System.Exception($"Expected 39 skills, found {skills.Count}");
+                throw new System.Exception($"Expected 69 skills, found {skills.Count}");
             }
 
             var seenIds = new System.Collections.Generic.HashSet<SkillId>();
@@ -95,9 +95,14 @@ namespace OneSecondDelivery.Editor
             }
 
             GameConfig cfg = Resources.Load<GameConfig>("DefaultGameConfig");
-            if (cfg == null || cfg.phaseDistances == null || cfg.phaseDistances.Length != 4)
+            if (cfg == null || cfg.phaseDistances == null || cfg.phaseDistances.Length != 6
+                || cfg.phaseScaleFactors == null || cfg.phaseScaleFactors.Length != 6)
             {
-                throw new System.Exception("DefaultGameConfig.asset invalid or missing 4 phaseDistances.");
+                throw new System.Exception("DefaultGameConfig.asset invalid or missing 6 phaseDistances/phaseScaleFactors.");
+            }
+            if (cfg.permitRenewalAlpha <= 1f || cfg.contractStayMinSeconds <= 0f)
+            {
+                throw new System.Exception("DefaultGameConfig.asset missing v3.0 pacing fields (permitRenewalAlpha / contractStayMinSeconds).");
             }
 
             // 3. 아이콘 팩토리 20종 생성 검증
@@ -129,16 +134,32 @@ namespace OneSecondDelivery.Editor
                 SkillId.UnlockEBike,
                 SkillId.UnlockMotorcycle,
                 SkillId.UnlockTruck,
+                SkillId.CityFleetExpand,
+                SkillId.UnlockMetro,
+                SkillId.UnlockMetroVan,
+                SkillId.UnlockMetroRail,
+                SkillId.MetroFleet,
                 SkillId.UnlockPhase3National,
                 SkillId.UnlockTrailer,
                 SkillId.UnlockTrain,
+                SkillId.UnlockContinental,
+                SkillId.UnlockContinentalTrain,
+                SkillId.ContinentalFleet,
                 SkillId.UnlockPhase4Global,
                 SkillId.UnlockShip,
                 SkillId.UnlockPlane
             };
 
+            // A-4 계약 하한이 게이트를 잠그는지 회귀 검증 (스모크에선 하한을 강제로 채운다)
+            if (gm.IsGateContractSatisfied(SkillId.UnlockPhase2City) && gm.GetPhaseBoard(GamePhase.Neighborhood).CompletedCount < cfg.contractStayRequiredCount)
+            {
+                throw new System.Exception("Gate contract gating is not enforced.");
+            }
+
             for (int i = 0; i < progression.Length; i++)
             {
+                // Phase 게이트는 계약 6건 + 체류 하한을 채워야 구매 가능하므로, 스모크에서는 조건을 강제로 채운다.
+                GameManager.Instance?.ForceCompleteCurrentPhaseContracts();
                 if (!gm.TryPurchaseSkill(progression[i]))
                 {
                     throw new System.Exception($"Failed to purchase progression skill: {progression[i]}");
@@ -159,6 +180,27 @@ namespace OneSecondDelivery.Editor
             if (gm.HighestUnlockedPhase != GamePhase.Global)
             {
                 throw new System.Exception($"Progression failed: Phase={gm.HighestUnlockedPhase}");
+            }
+
+            // v3.0 메타: 특화 루트·각인·세이브 마이그레이션 검증
+            gm.AddDirectMoney(1e15);
+            if (!gm.TryUpgradeEngraving(EngravingId.Revenue))
+            {
+                throw new System.Exception("Engraving upgrade failed (no patent point or max level).");
+            }
+            if (gm.GetEngravingLevel(EngravingId.Revenue) != 1)
+            {
+                throw new System.Exception("Engraving level did not increase.");
+            }
+            var legacy = new GameSaveData { version = 2, highestPhase = 3, landmarkLevels = new System.Collections.Generic.List<int> { 1, 2, 3, 4 } };
+            SaveLoadManager.MigrateLegacyPhaseIndexes(legacy);
+            if (legacy.highestPhase != (int)GamePhase.Global || legacy.version != 3)
+            {
+                throw new System.Exception("v2 -> v3 phase migration failed.");
+            }
+            if (legacy.landmarkLevels[3] != 3 || legacy.landmarkLevels[5] != 4)
+            {
+                throw new System.Exception("v2 -> v3 landmark migration failed.");
             }
 
             // 탈것 Lv.1 -> Lv.3 배율 상승 검증 (트럭 예시)
@@ -196,7 +238,7 @@ namespace OneSecondDelivery.Editor
             SaveLoadManager.DeleteSave();
             Object.DestroyImmediate(gmGo);
 
-            Debug.Log("[1-Second Delivery] Smoke Verification PASSED: 39 skills DAG, SampleScene/URP, 4-Phase progression, 6-rebirth gate, and Save/Load verified.");
+            Debug.Log("[1-Second Delivery] Smoke Verification PASSED: 69 skills DAG, SampleScene/URP, 6-Phase progression, gate contracts, 6-rebirth gate, v2->v3 migration, and Save/Load verified.");
         }
 
         private static void SetupFullGameSceneInternal(bool openMainScene)

@@ -41,23 +41,106 @@ namespace OneSecondDelivery.Map
         public bool IsCoastalPort { get; private set; }
         public float PhaseScale { get; private set; }
 
-        public int QueuedParcels { get; private set; }
-        public int MaxQueuedParcels => 45 + ((int)Phase * 25);
+        // 포트폴리오 거점 특화 (D-3)
+        public HubSpecialization Specialization { get; private set; } = HubSpecialization.None;
+        public bool CanChooseSpecialization => IsUnlocked && Specialization == HubSpecialization.None;
 
-        /// <summary>한 번의 스폰에서 공급되는 택배 수 (도시 1 / 전국 2 / 세계 3).</summary>
-        public int SpawnBatch => Phase switch
+        /// <summary>이 허브에서 나가는 배달 단가 배율 (수출 거점 +35%).</summary>
+        public double PriceMultiplier
         {
-            GamePhase.City => 1,
-            GamePhase.National => 2,
-            GamePhase.Global => 3,
-            _ => 1
+            get
+            {
+                double mult = Specialization == HubSpecialization.ExportHub && _config != null
+                    ? 1d + _config.hubExportPriceBonus
+                    : 1d;
+                return mult;
+            }
+        }
+
+        /// <summary>이 허브의 주문 공급 배율 (환적 거점 +40%).</summary>
+        public double SupplyMultiplier
+        {
+            get
+            {
+                return Specialization == HubSpecialization.TransshipmentHub && _config != null
+                    ? 1d + _config.hubTransshipSupplyBonus
+                    : 1d;
+            }
+        }
+
+        /// <summary>이 허브에 연결된 노선의 속도 배율 (내수 거점 +25%).</summary>
+        public double RouteSpeedMultiplier
+        {
+            get
+            {
+                return Specialization == HubSpecialization.DomesticHub && _config != null
+                    ? 1d + _config.hubDomesticSpeedBonus
+                : 1d;
+            }
+        }
+
+        public float WaitReduction => Specialization == HubSpecialization.TransshipmentHub && _config != null
+            ? _config.hubTransshipWaitReduction
+            : 0f;
+
+        public void SetSpecialization(HubSpecialization spec)
+        {
+            if (spec == HubSpecialization.None) return;
+            Specialization = spec;
+            RefreshLabel();
+        }
+
+        public void ResetSpecialization()
+        {
+            Specialization = HubSpecialization.None;
+            RefreshLabel();
+        }
+
+        public int QueuedParcels { get; private set; }
+        public int MaxQueuedParcels => Phase switch
+        {
+            GamePhase.City => 70,
+            GamePhase.Metro => 80,
+            GamePhase.National => 95,
+            GamePhase.Continental => 110,
+            GamePhase.Global => 120,
+            _ => 45
         };
+
+        /// <summary>평균 스폰 수량 (도시 1 / 수도권 1.5 / 전국 2 / 대륙 2.5 / 세계 3).</summary>
+        public float SpawnBatchAverage => Phase switch
+        {
+            GamePhase.City => 1f,
+            GamePhase.Metro => _config != null ? _config.metroHubSpawnBatch : 1.5f,
+            GamePhase.National => 2f,
+            GamePhase.Continental => _config != null ? _config.continentalHubSpawnBatch : 2.5f,
+            GamePhase.Global => 3f,
+            _ => 1f
+        };
+
+        /// <summary>소수 배치를 누적해 정수로 내보내는 스폰 수량.</summary>
+        public int SpawnBatch
+        {
+            get
+            {
+                float avg = SpawnBatchAverage;
+                _spawnAccumulator += avg;
+                int whole = Mathf.FloorToInt(_spawnAccumulator);
+                if (whole <= 0) return 0;
+                _spawnAccumulator -= whole;
+                return whole;
+            }
+        }
+
+        private float _spawnAccumulator = 0.5f;
 
         /// <summary>스폰 간격(초). Phase가 올라갈수록 조금 빨라진다.</summary>
         public float SpawnInterval => Phase switch
         {
             GamePhase.City => 1.65f,
+            GamePhase.Metro => _config != null ? _config.metroHubSpawnInterval : 1.5f,
             GamePhase.National => 1.35f,
+            GamePhase.Continental => _config != null ? _config.continentalHubSpawnInterval : 1.25f,
             GamePhase.Global => 1.10f,
             _ => 1.65f
         };
@@ -196,7 +279,9 @@ namespace OneSecondDelivery.Map
             {
                 float interval = SpawnInterval;
 
-                float mult = (float)GameManager.Instance.OrderSpawnMultiplier;
+                float mult = (float)GameManager.Instance.OrderSpawnMultiplier
+                    * (float)SupplyMultiplier
+                    * (float)GameManager.Instance.GetPhaseSupplyMultiplier(Phase);
                 if (FeverAndRushManager.Instance != null)
                 {
                     mult *= FeverAndRushManager.Instance.CurrentOrderSpawnMultiplier;
@@ -206,7 +291,8 @@ namespace OneSecondDelivery.Map
                 if (_spawnTimer >= interval)
                 {
                     _spawnTimer -= interval * Random.Range(0.85f, 1.15f);
-                    EnqueueParcels(SpawnBatch);
+                    int batch = SpawnBatch;
+                    if (batch > 0) EnqueueParcels(batch);
                 }
             }
 
@@ -325,7 +411,17 @@ namespace OneSecondDelivery.Map
             }
             else
             {
-                _subLabelText.text = QueuedParcels > 0 ? $"물량 {QueuedParcels}" : "원활";
+                _subLabelText.text = QueuedParcels > 0 ? $"보유 물량 {QueuedParcels}" : "원활";
+                if (Specialization != HubSpecialization.None)
+                {
+                    string tag = Specialization switch
+                    {
+                        HubSpecialization.ExportHub => "수출 거점 +35%",
+                        HubSpecialization.TransshipmentHub => "환적 거점 +40%",
+                        _ => "내수 거점 +25%속도"
+                    };
+                    _subLabelText.text = QueuedParcels > 0 ? $"{tag} · {QueuedParcels}" : tag;
+                }
                 _subLabelText.color = QueuedParcels >= 8
                     ? new Color(1f, 0.54f, 0.54f, 1f)
                     : _config.GetPhaseAccentColor(Phase);
@@ -356,6 +452,16 @@ namespace OneSecondDelivery.Map
                 CreatePart("Tower", root.transform, PrimitiveType.Cube, new Vector3(0.45f, 0.85f, 0.25f), new Vector3(0.65f, 1.45f, 0.65f), whiteMat);
                 CreatePart("Beacon", root.transform, PrimitiveType.Sphere, new Vector3(0.45f, 1.72f, 0.25f), new Vector3(0.28f, 0.28f, 0.28f), glowMat);
             }
+            else if (Phase == GamePhase.Metro)
+            {
+                // 수도권: 전철 역사 + 승강장 지붕 + 파란 역명 비콘
+                CreatePart("StationHall", root.transform, PrimitiveType.Cube, new Vector3(-0.2f, 0.42f, -0.1f), new Vector3(1.35f, 0.62f, 0.95f), whiteMat);
+                CreatePart("PlatformRoof", root.transform, PrimitiveType.Cube, new Vector3(-0.2f, 0.82f, -0.1f), new Vector3(1.55f, 0.10f, 1.15f), accentMat);
+                CreatePart("RailTrackA", root.transform, PrimitiveType.Cube, new Vector3(0f, 0.06f, 0.62f), new Vector3(2.4f, 0.06f, 0.10f), charcoalMat);
+                CreatePart("RailTrackB", root.transform, PrimitiveType.Cube, new Vector3(0f, 0.06f, 0.88f), new Vector3(2.4f, 0.06f, 0.10f), charcoalMat);
+                CreatePart("SignBoard", root.transform, PrimitiveType.Cube, new Vector3(0.75f, 1.15f, 0.35f), new Vector3(0.12f, 0.55f, 0.12f), accentMat);
+                CreatePart("Beacon", root.transform, PrimitiveType.Sphere, new Vector3(0.75f, 1.5f, 0.35f), new Vector3(0.26f, 0.26f, 0.26f), glowMat);
+            }
             else if (Phase == GamePhase.National)
             {
                 // 전국 거점 도시: 스카이라인 클러스터 + 아치형 터미널
@@ -364,6 +470,16 @@ namespace OneSecondDelivery.Map
                 CreatePart("SubTowerR", root.transform, PrimitiveType.Cube, new Vector3(0.65f, 0.55f, -0.25f), new Vector3(0.55f, 0.90f, 0.55f), whiteMat);
                 CreatePart("StationRoof", root.transform, PrimitiveType.Cube, new Vector3(0f, 0.62f, -0.55f), new Vector3(1.3f, 0.14f, 0.65f), accentMat);
                 CreatePart("SpireBeacon", root.transform, PrimitiveType.Sphere, new Vector3(0f, 2.18f, 0.2f), new Vector3(0.34f, 0.34f, 0.34f), glowMat);
+            }
+            else if (Phase == GamePhase.Continental)
+            {
+                // 대륙: 국제 물류 터미널 + 환적 크레인 + 국제선 비콘
+                CreatePart("DutyFreeBlock", root.transform, PrimitiveType.Cube, new Vector3(-0.55f, 0.5f, 0.1f), new Vector3(0.9f, 0.75f, 1.1f), whiteMat);
+                CreatePart("TerminalTower", root.transform, PrimitiveType.Cube, new Vector3(0.35f, 1.1f, -0.15f), new Vector3(0.55f, 2.0f, 0.55f), whiteMat);
+                CreatePart("TerminalCap", root.transform, PrimitiveType.Cube, new Vector3(0.35f, 2.15f, -0.15f), new Vector3(0.85f, 0.16f, 0.85f), accentMat);
+                CreatePart("CraneMast", root.transform, PrimitiveType.Cube, new Vector3(0.9f, 0.85f, 0.65f), new Vector3(0.14f, 1.45f, 0.14f), accentMat);
+                CreatePart("CraneBoom", root.transform, PrimitiveType.Cube, new Vector3(1.25f, 1.5f, 0.65f), new Vector3(0.9f, 0.12f, 0.14f), accentMat);
+                CreatePart("Beacon", root.transform, PrimitiveType.Sphere, new Vector3(0.35f, 2.45f, -0.15f), new Vector3(0.3f, 0.3f, 0.3f), glowMat);
             }
             else
             {

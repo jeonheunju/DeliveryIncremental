@@ -5,7 +5,7 @@ using UnityEngine;
 namespace OneSecondDelivery.Map
 {
     /// <summary>
-    /// 4단계(동네 → 도시 → 전국 → 전세계) 계층 지형과 랜드마크·산맥·강·구름을 3D 공간에 구축하고 LOD 가시성을 제어한다.
+    /// 6단계(동네 → 도시 → 수도권 → 전국 → 대륙 → 전세계) 계층 지형과 랜드마크·산맥·강·구름을 3D 공간에 구축하고 LOD 가시성을 제어한다.
     /// </summary>
     public sealed class WorldPhaseMapController : MonoBehaviour
     {
@@ -18,7 +18,9 @@ namespace OneSecondDelivery.Map
         private GameConfig _config;
         private NeighborhoodMapGenerator _neighborhoodMap;
         private GameObject _cityRoot;
+        private GameObject _metroRoot;
         private GameObject _nationalRoot;
+        private GameObject _continentalRoot;
         private GameObject _globalRoot;
 
         public NeighborhoodMapGenerator NeighborhoodMap => _neighborhoodMap;
@@ -41,7 +43,9 @@ namespace OneSecondDelivery.Map
             _globalClouds.Clear();
 
             _hubsByPhase[GamePhase.City] = new List<MacroHubNode>();
+            _hubsByPhase[GamePhase.Metro] = new List<MacroHubNode>();
             _hubsByPhase[GamePhase.National] = new List<MacroHubNode>();
+            _hubsByPhase[GamePhase.Continental] = new List<MacroHubNode>();
             _hubsByPhase[GamePhase.Global] = new List<MacroHubNode>();
 
             var nGo = GameObject.Find("NeighborhoodMap");
@@ -56,7 +60,9 @@ namespace OneSecondDelivery.Map
 
             BuildGlobalOceanFloor();
             BuildCityPhaseLayer();
+            BuildMetroPhaseLayer();
             BuildNationalPhaseLayer();
+            BuildContinentalPhaseLayer();
             BuildGlobalPhaseLayer();
 
             ApplyPhaseVisibility(GamePhase.Neighborhood, includeAllForTimelapse: false);
@@ -84,14 +90,18 @@ namespace OneSecondDelivery.Map
             {
                 _neighborhoodMap?.SetPhaseVisibility(true);
                 if (_cityRoot != null) _cityRoot.SetActive(true);
+                if (_metroRoot != null) _metroRoot.SetActive(true);
                 if (_nationalRoot != null) _nationalRoot.SetActive(true);
+                if (_continentalRoot != null) _continentalRoot.SetActive(true);
                 if (_globalRoot != null) _globalRoot.SetActive(true);
                 return;
             }
 
             _neighborhoodMap?.SetPhaseVisibility(viewingPhase == GamePhase.Neighborhood);
             if (_cityRoot != null) _cityRoot.SetActive(viewingPhase == GamePhase.City);
+            if (_metroRoot != null) _metroRoot.SetActive(viewingPhase == GamePhase.Metro);
             if (_nationalRoot != null) _nationalRoot.SetActive(viewingPhase == GamePhase.National);
+            if (_continentalRoot != null) _continentalRoot.SetActive(viewingPhase == GamePhase.Continental);
             if (_globalRoot != null) _globalRoot.SetActive(viewingPhase == GamePhase.Global);
         }
 
@@ -128,20 +138,89 @@ namespace OneSecondDelivery.Map
             return best;
         }
 
-        public void ExportHubState(List<int> unlockedCityHubIds)
+        public void ExportHubState(List<int> unlockedHubIds)
         {
-            unlockedCityHubIds.Clear();
-            IReadOnlyList<MacroHubNode> cityHubs = GetHubsInPhase(GamePhase.City);
-            for (int i = 0; i < cityHubs.Count; i++)
+            unlockedHubIds.Clear();
+            foreach (var kv in _hubsByPhase)
             {
-                if (cityHubs[i].IsUnlocked) unlockedCityHubIds.Add(cityHubs[i].HubId);
+                List<MacroHubNode> hubs = kv.Value;
+                for (int i = 0; i < hubs.Count; i++)
+                {
+                    if (hubs[i].IsUnlocked) unlockedHubIds.Add(hubs[i].HubId);
+                }
             }
         }
 
-        public void ApplySavedState(GamePhase highestPhase, List<int> unlockedCityHubIds)
+        // ─── D-3 거점 특화 상태 저장/복원 ───
+
+        public void ExportHubSpecializations(List<HubSpecializationSaveEntry> output)
         {
-            if (unlockedCityHubIds == null) return;
-            var set = new HashSet<int>(unlockedCityHubIds);
+            output.Clear();
+            foreach (var kv in _hubsByPhase)
+            {
+                List<MacroHubNode> hubs = kv.Value;
+                for (int i = 0; i < hubs.Count; i++)
+                {
+                    if (hubs[i] != null && hubs[i].Specialization != HubSpecialization.None)
+                    {
+                        output.Add(new HubSpecializationSaveEntry
+                        {
+                            hubId = hubs[i].HubId,
+                            specialization = (int)hubs[i].Specialization
+                        });
+                    }
+                }
+            }
+        }
+
+        public void ApplySavedSpecializations(List<HubSpecializationSaveEntry> saved)
+        {
+            if (saved == null) return;
+            for (int i = 0; i < saved.Count; i++)
+            {
+                MacroHubNode hub = GetHubById(saved[i].hubId);
+                if (hub != null) hub.SetSpecialization((HubSpecialization)saved[i].specialization);
+            }
+        }
+
+        public void ResetAllHubSpecializations()
+        {
+            foreach (var kv in _hubsByPhase)
+            {
+                List<MacroHubNode> hubs = kv.Value;
+                for (int i = 0; i < hubs.Count; i++)
+                {
+                    hubs[i]?.ResetSpecialization();
+                }
+            }
+        }
+
+        /// <summary>커서 위치에서 가장 가까운 '특화 선택 가능' 허브를 찾는다.</summary>
+        public MacroHubNode FindSpecializableHubNear(GamePhase phase, Vector3 worldPos, float maxRadius)
+        {
+            IReadOnlyList<MacroHubNode> list = GetHubsInPhase(phase);
+            MacroHubNode best = null;
+            float bestSqr = maxRadius * maxRadius;
+            for (int i = 0; i < list.Count; i++)
+            {
+                MacroHubNode hub = list[i];
+                if (hub == null || !hub.CanChooseSpecialization) continue;
+                Vector3 delta = hub.HubPosition - worldPos;
+                delta.y = 0f;
+                float sqr = delta.sqrMagnitude;
+                if (sqr <= bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = hub;
+                }
+            }
+            return best;
+        }
+
+        public void ApplySavedState(GamePhase highestPhase, List<int> unlockedHubIds)
+        {
+            if (unlockedHubIds == null) return;
+            var set = new HashSet<int>(unlockedHubIds);
             IReadOnlyList<MacroHubNode> cityHubs = GetHubsInPhase(GamePhase.City);
             for (int i = 0; i < cityHubs.Count; i++)
             {
@@ -157,6 +236,7 @@ namespace OneSecondDelivery.Map
             {
                 cityHubs[i].SetUnlockedImmediate(i < 2);
             }
+            ResetAllHubSpecializations();
             ApplyPhaseVisibility(GamePhase.Neighborhood, includeAllForTimelapse: false);
         }
 
@@ -242,6 +322,156 @@ namespace OneSecondDelivery.Map
             BuildNamsanTowerLandmark(_cityRoot.transform, new Vector3(-16f, 0f, 8f), 1.6f);
             BuildSkyscraperLandmark(_cityRoot.transform, new Vector3(-34f, 0f, -15f), 1.4f, _config.phase4GoldColor);
             BuildSkyscraperLandmark(_cityRoot.transform, new Vector3(41f, 0f, -22f), 1.8f, _config.boostedRouteLineColor);
+        }
+
+        /// <summary>
+        /// Phase 2.5 수도권: 서울 25구를 10허브로 압축한 지도. 한강 + 전철 고가선 + 광화문 광장.
+        /// </summary>
+        private void BuildMetroPhaseLayer()
+        {
+            _metroRoot = new GameObject("Phase2_5_MetroLayer");
+            _metroRoot.transform.SetParent(transform, false);
+
+            Material groundMat = ProceduralVisuals.CreateLitMaterial(_config.groundColor, 0.06f, true, MaterialThemeGroup.Ground);
+            Material waterMat = ProceduralVisuals.CreateLitMaterial(_config.waterColor, 0.35f, true, MaterialThemeGroup.Water);
+            Material parkMat = ProceduralVisuals.CreateLitMaterial(_config.parkColor, 0.06f, true, MaterialThemeGroup.Park);
+            Material roadMat = ProceduralVisuals.CreateLitMaterial(_config.roadColor, 0.05f, true, MaterialThemeGroup.Road);
+            Material railMat = ProceduralVisuals.CreateLitMaterial(_config.metroCyanColor, 0.12f, true, MaterialThemeGroup.RoadMarking);
+            Material lampMat = ProceduralVisuals.CreateLitMaterial(new Color(0.95f, 0.92f, 0.82f, 1f), 0.2f, true, MaterialThemeGroup.StreetLamp);
+
+            CreateSlab(_metroRoot.transform, "MetroGround", new Vector3(0f, -0.15f, 4f), new Vector3(190f, 0.2f, 150f), groundMat);
+
+            // 한강 (지도 가운데를 동서로 가로지르는 굵은 물줄기) + 여의도/밤섬
+            var river = CreateSlab(_metroRoot.transform, "HanRiver", new Vector3(0f, -0.02f, -1f), new Vector3(180f, 0.07f, 16f), waterMat);
+            river.transform.rotation = Quaternion.Euler(0f, 6f, 0f);
+            CreateSlab(_metroRoot.transform, "Yeouido", new Vector3(-26f, 0.02f, -1f), new Vector3(20f, 0.09f, 7f), groundMat);
+            CreateSlab(_metroRoot.transform, "HanParkNorth", new Vector3(16f, -0.01f, 8f), new Vector3(60f, 0.04f, 5f), parkMat);
+            CreateSlab(_metroRoot.transform, "HanParkSouth", new Vector3(-8f, -0.01f, -10f), new Vector3(64f, 0.04f, 5f), parkMat);
+
+            // 순환선 2개 + 방사형 간선 (전철 고가선)
+            for (int i = 0; i < 2; i++)
+            {
+                CreateSlab(_metroRoot.transform, $"MetroRing_{i}", new Vector3(0f, 0.04f + i * 0.02f, 4f),
+                    new Vector3(150f - i * 42f, 0.06f, 118f - i * 34f), railMat);
+            }
+            CreateSlab(_metroRoot.transform, "MetroAxisEW", new Vector3(0f, 0.06f, 4f), new Vector3(176f, 0.07f, 2.4f), railMat);
+            CreateSlab(_metroRoot.transform, "MetroAxisNS", new Vector3(0f, 0.06f, 4f), new Vector3(2.4f, 0.07f, 132f), railMat);
+
+            // 10개 구 단위 허브 (모두 개통 상태)
+            var metroHubs = new (int id, string name, Vector3 pos)[]
+            {
+                (500, "종로 허브", new Vector3(0f, 0f, 4f)),
+                (501, "강남 허브", new Vector3(38f, 0f, 16f)),
+                (502, "영등포 허브", new Vector3(-40f, 0f, 18f)),
+                (503, "마포 허브", new Vector3(-38f, 0f, -22f)),
+                (504, "송파 허브", new Vector3(4f, 0f, -30f)),
+                (505, "노원 허브", new Vector3(42f, 0f, -26f)),
+                (506, "강서 허브", new Vector3(18f, 0f, 32f)),
+                (507, "관악 허브", new Vector3(-18f, 0f, -2f)),
+                (508, "성동 허브", new Vector3(56f, 0f, 2f)),
+                (509, "용산 허브", new Vector3(-58f, 0f, -6f))
+            };
+
+            var rng = new System.Random(2511);
+            for (int i = 0; i < metroHubs.Length; i++)
+            {
+                var spec = metroHubs[i];
+                CreateMacroHub(GamePhase.Metro, spec.id, spec.name, spec.pos, true, 0d, false, _metroRoot.transform);
+                SpawnCitySkylineCluster(_metroRoot.transform, spec.pos + new Vector3(6f, 0f, 4f), rng, 10, 12f, 2.2f, 1.6f, 7.4f, lampMat);
+            }
+
+            // 수도권 랜드마크 2종: 광화문 광장 + 남산타워
+            BuildGatewayLandmark(_metroRoot.transform, new Vector3(-4f, 0f, 16f), 3.2f, _config.metroCyanColor);
+            BuildNamsanTowerLandmark(_metroRoot.transform, new Vector3(6f, 0f, -8f), 5.2f, _config.metroCyanColor);
+        }
+
+        /// <summary>
+        /// Phase 3.5 대륙: 동아시아 12허브. 바다 위 육지 + 국제 철도 간선 + 후지산.
+        /// </summary>
+        private void BuildContinentalPhaseLayer()
+        {
+            _continentalRoot = new GameObject("Phase3_5_ContinentalLayer");
+            _continentalRoot.transform.SetParent(transform, false);
+
+            Material waterMat = ProceduralVisuals.CreateLitMaterial(_config.waterColor, 0.25f, true, MaterialThemeGroup.Water);
+            Material shallowMat = ProceduralVisuals.CreateLitMaterial(_config.shallowWaterColor, 0.20f, true, MaterialThemeGroup.Water);
+            Material landMat = ProceduralVisuals.CreateLitMaterial(_config.continentColor, 0.08f, true, MaterialThemeGroup.Continent);
+            Material mountainMat = ProceduralVisuals.CreateLitMaterial(_config.mountainColor, 0.08f, true, MaterialThemeGroup.Mountain);
+            Material railMat = ProceduralVisuals.CreateLitMaterial(_config.continentalPurpleColor, 0.1f, true, MaterialThemeGroup.RoadMarking);
+
+            CreateSlab(_continentalRoot.transform, "ContinentalOcean", new Vector3(0f, -0.6f, 10f), new Vector3(520f, 0.3f, 420f), waterMat);
+
+            // 대륙 덩어리(동아시아) - 다층 블록
+            (Vector3 pos, Vector3 scale, float rotY)[] landBlocks =
+            {
+                (new Vector3(-6f, -0.15f, 74f), new Vector3(120f, 0.7f, 54f), -4f),
+                (new Vector3(10f, -0.15f, 20f), new Vector3(150f, 0.7f, 58f), 3f),
+                (new Vector3(26f, -0.15f, -30f), new Vector3(110f, 0.7f, 54f), -6f),
+                (new Vector3(-60f, -0.15f, 30f), new Vector3(64f, 0.7f, 60f), 8f),
+                (new Vector3(70f, -0.15f, 40f), new Vector3(46f, 0.7f, 44f), 12f),
+                (new Vector3(-20f, -0.15f, -78f), new Vector3(70f, 0.7f, 34f), -8f),
+                (new Vector3(96f, -0.15f, 12f), new Vector3(18f, 0.65f, 28f), 10f),
+                (new Vector3(-96f, -0.15f, 22f), new Vector3(22f, 0.65f, 30f), -10f)
+            };
+
+            for (int i = 0; i < landBlocks.Length; i++)
+            {
+                var b = landBlocks[i];
+                var foam = CreateSlab(_continentalRoot.transform, $"ContinentalFoam_{i}", new Vector3(b.pos.x, -0.42f, b.pos.z),
+                    new Vector3(b.scale.x + 10f, 0.2f, b.scale.z + 10f), shallowMat);
+                foam.transform.rotation = Quaternion.Euler(0f, b.rotY, 0f);
+                var land = CreateSlab(_continentalRoot.transform, $"ContinentalLand_{i}", b.pos, b.scale, landMat);
+                land.transform.rotation = Quaternion.Euler(0f, b.rotY, 0f);
+            }
+
+            // 후지산 + 대륙 산맥
+            ProceduralVisuals.CreatePyramidObject("FujiSan", _continentalRoot.transform, new Vector3(58f, 0.3f, 62f), new Vector3(26f, 22f, 26f), mountainMat);
+            ProceduralVisuals.CreatePyramidObject("HimalayaRidge", _continentalRoot.transform, new Vector3(-46f, 0.3f, 34f), new Vector3(30f, 16f, 30f), mountainMat);
+            ProceduralVisuals.CreatePyramidObject("AltaiRidge", _continentalRoot.transform, new Vector3(8f, 0.3f, 88f), new Vector3(24f, 13f, 24f), mountainMat);
+
+            // 국제 철도 간선 (허브를 잇는 고가 레일)
+            CreateSlab(_continentalRoot.transform, "IntlRailEW", new Vector3(0f, 0.02f, 22f), new Vector3(230f, 0.08f, 2.6f), railMat);
+            CreateSlab(_continentalRoot.transform, "IntlRailNS", new Vector3(24f, 0.02f, 10f), new Vector3(2.6f, 0.08f, 170f), railMat);
+
+            // 12개 대륙 허브 (좌표는 시뮬레이터와 동일 — 노선 길이/패시브 계산을 맞춘다)
+            var continentalHubs = new (int id, string name, Vector3 pos)[]
+            {
+                (600, "서울 대륙허브", new Vector3(-2f, 0f, 56f)),
+                (601, "베이징 허브", new Vector3(-38f, 0f, 48f)),
+                (602, "도쿄 허브", new Vector3(54f, 0f, 54f)),
+                (603, "상하이 허브", new Vector3(0f, 0f, 12f)),
+                (604, "오사카 허브", new Vector3(34f, 0f, -16f)),
+                (605, "타이베이 허브", new Vector3(-28f, 0f, -38f)),
+                (606, "마닐라 허브", new Vector3(50f, 0f, -48f)),
+                (607, "싱가포르 허브", new Vector3(-30f, 0f, -80f)),
+                (608, "블라디보스토크 허브", new Vector3(96f, 0f, 20f)),
+                (609, "하노이 허브", new Vector3(-96f, 0f, 26f)),
+                (610, "울란바토르 허브", new Vector3(18f, 0f, 96f)),
+                (611, "홍콩 허브", new Vector3(-70f, 0f, 100f))
+            };
+
+            for (int i = 0; i < continentalHubs.Length; i++)
+            {
+                var spec = continentalHubs[i];
+                CreateMacroHub(GamePhase.Continental, spec.id, spec.name, spec.pos, true, 0d, true, _continentalRoot.transform);
+            }
+
+            BuildSkyscraperLandmark(_continentalRoot.transform, new Vector3(-2f, 0f, 72f), 11f, _config.continentalPurpleColor);
+            BuildBridgeArchLandmark(_continentalRoot.transform, new Vector3(60f, 0f, -30f), 9f, _config.continentalPurpleColor);
+        }
+
+        /// <summary>광화문 광장: 기단 + 3층 문루 + 좌우 기둥.</summary>
+        private void BuildGatewayLandmark(Transform parent, Vector3 pos, float s, Color accent)
+        {
+            Material stone = ProceduralVisuals.CreateLitMaterial(new Color(0.92f, 0.90f, 0.86f, 1f), 0.2f);
+            Material glow = ProceduralVisuals.CreateEmissiveMaterial(accent, accent, 1.4f);
+            var root = new GameObject("Landmark_Gateway");
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            CreateSlab(root.transform, "Base", new Vector3(0f, 0.45f * s, 0f), new Vector3(4.2f * s, 0.9f * s, 1.6f * s), stone);
+            CreateSlab(root.transform, "GateL", new Vector3(-1.3f * s, 1.6f * s, 0f), new Vector3(0.5f * s, 1.4f * s, 0.9f * s), stone);
+            CreateSlab(root.transform, "GateR", new Vector3(1.3f * s, 1.6f * s, 0f), new Vector3(0.5f * s, 1.4f * s, 0.9f * s), stone);
+            CreateSlab(root.transform, "Roof", new Vector3(0f, 2.45f * s, 0f), new Vector3(4.6f * s, 0.22f * s, 1.9f * s), glow);
         }
 
         private void BuildNationalPhaseLayer()

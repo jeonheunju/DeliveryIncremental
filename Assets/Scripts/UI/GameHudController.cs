@@ -43,11 +43,17 @@ namespace OneSecondDelivery.UI
 
         private readonly List<QuickSkillSlot> _quickSlots = new List<QuickSkillSlot>();
         private readonly List<ToastItem> _toasts = new List<ToastItem>();
-        private readonly Button[] _phaseButtons = new Button[4];
-        private readonly Image[] _phaseButtonBgs = new Image[4];
-        private readonly Image[] _phaseButtonBorders = new Image[4];
-        private readonly Text[] _phaseButtonTexts = new Text[4];
-        private readonly Image[] _phaseLockIcons = new Image[4];
+        private readonly Button[] _phaseButtons = new Button[6];
+        private readonly Image[] _phaseButtonBgs = new Image[6];
+        private readonly Image[] _phaseButtonBorders = new Image[6];
+        private readonly Text[] _phaseButtonTexts = new Text[6];
+        private readonly Image[] _phaseLockIcons = new Image[6];
+
+        // v3.0 액티브 4종 쿨다운 스트립 & Phase 계약 칩
+        private readonly Text[] _activeSkillTexts = new Text[4];
+        private readonly Image[] _activeSkillFills = new Image[4];
+        private Text _contractChipText;
+        private Image _contractChipBg;
 
         private GameConfig _config;
         private Canvas _hudCanvas;
@@ -179,6 +185,7 @@ namespace OneSecondDelivery.UI
                 }
                 UpdateRollingMoneyText();
                 UpdateDynamicBanners();
+                UpdateProgressionStrip();
                 UpdateToasts();
             }
         }
@@ -316,7 +323,9 @@ namespace OneSecondDelivery.UI
                 {
                     GamePhase.Neighborhood => SkillIconKind.Walk,
                     GamePhase.City => SkillIconKind.Hub,
+                    GamePhase.Metro => SkillIconKind.Metro,
                     GamePhase.National => SkillIconKind.Train,
+                    GamePhase.Continental => SkillIconKind.Globe,
                     _ => SkillIconKind.Globe
                 });
             }
@@ -326,12 +335,14 @@ namespace OneSecondDelivery.UI
                 {
                     GamePhase.Neighborhood => "PHASE 1 · 동네",
                     GamePhase.City => "PHASE 2 · 도시",
+                    GamePhase.Metro => "PHASE 2.5 · 수도권",
                     GamePhase.National => "PHASE 3 · 전국",
+                    GamePhase.Continental => "PHASE 3.5 · 대륙",
                     _ => "PHASE 4 · 전세계"
                 };
                 int landmarkLv = gm.GetLandmarkLevel(viewing);
                 _phaseBadgeText.text = landmarkLv > 0
-                    ? $"{phaseLabel} · 랜드마크 Lv.{landmarkLv} (+{landmarkLv * 30}%)"
+                    ? $"{phaseLabel} · 랜드마크 Lv.{landmarkLv} (+{landmarkLv * gm.GetLandmarkBonusPerLevel() * 100d:0}%)"
                     : phaseLabel;
             }
 
@@ -426,7 +437,7 @@ namespace OneSecondDelivery.UI
             }
 
             // Phase 전환 탭
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 6; i++)
             {
                 bool unlocked = i <= (int)gm.HighestUnlockedPhase;
                 bool active = i == (int)viewing;
@@ -471,9 +482,11 @@ namespace OneSecondDelivery.UI
                 string blackholeHint = gm.MagneticBlackholeLevel > 0 ? " | 우클릭 홀드: 블랙홀 흡입" : string.Empty;
                 _hintText.text = viewing switch
                 {
-                    GamePhase.Neighborhood => $"커서: 배달원 가속 오라 | 가게 상자 훑기: 강제 상차 | WASD/{panHint} | [TAB] 스킬 트리{blackholeHint}",
-                    GamePhase.City => $"점선 원 허브 클릭: 건설 | 허브→허브 드래그: 노선 연결 | {panHint} | [1~4] 시점 | [SPACE] 피버{blackholeHint}",
+                    GamePhase.Neighborhood => $"커서: 배달원 가속 오라 | 가게 상자 훑기: 강제 상차 | 좌클릭 홀드: 집어 던지기 | {panHint} | [TAB] 스킬 트리{blackholeHint}",
+                    GamePhase.City => $"점선 원 허브 클릭: 건설 | 허브→허브 드래그: 노선 연결 | 우클릭 2.5초 홀드: 특이점 붕괴 | [1~6] 시점 | [SPACE] 피버",
+                    GamePhase.Metro => $"수도권 10허브 — 전철·도로 노선을 이어 물량을 밀어내세요 | 허브 클릭: 거점 특화([M]) | {panHint}",
                     GamePhase.National => $"도시↔도시 드래그: 철도/고속도로 연결 | 병목 도시 스윕 | {panHint} | [TAB] 스킬 트리{blackholeHint}",
+                    GamePhase.Continental => $"국제 열차·근해 항로 연결 | 허브 클릭: 거점 특화([M]) | {panHint}{blackholeHint}",
                     _ => $"바다·하늘을 마우스로 그어 제트기류 생성! | {panHint}{blackholeHint} | 궤도 로켓 해금 시 1초 배송 엔딩!"
                 };
             }
@@ -669,6 +682,7 @@ namespace OneSecondDelivery.UI
             BuildTopCenterMilestone(canvasGo.transform);
             BuildTopRightPanel(canvasGo.transform);
             BuildBottomDock(canvasGo.transform);
+            BuildProgressionStrip(canvasGo.transform);
             BuildToastContainer(canvasGo.transform);
             BuildSettingsModal(canvasGo.transform);
             BuildRebirthAndStrategyModal(canvasGo.transform);
@@ -887,10 +901,10 @@ namespace OneSecondDelivery.UI
             pr.anchorMax = new Vector2(1f, 1f);
             pr.pivot = new Vector2(1f, 1f);
             pr.anchoredPosition = new Vector2(-24f, -20f);
-            pr.sizeDelta = new Vector2(450f, 114f);
+            pr.sizeDelta = new Vector2(452f, 114f);
 
-            string[] tabNames = { "[1]동네", "[2]도시", "[3]전국", "[4]세계" };
-            for (int i = 0; i < 4; i++)
+            string[] tabNames = { "[1]동네", "[2]도시", "[3]수도권", "[4]전국", "[5]대륙", "[6]세계" };
+            for (int i = 0; i < 6; i++)
             {
                 int idx = i;
                 var tabGo = UIStyleKit.CreateElevatedCard($"PhaseTab_{i}", panel.transform, _roundedSprite, _config.uiGlassCard, _config.uiBorderLight, _config.uiShadowColor, out Image bodyBg, out Image borderBg);
@@ -898,15 +912,15 @@ namespace OneSecondDelivery.UI
                 tr.anchorMin = new Vector2(0f, 1f);
                 tr.anchorMax = new Vector2(0f, 1f);
                 tr.pivot = new Vector2(0f, 1f);
-                tr.anchoredPosition = new Vector2(i * 96f, 0f);
-                tr.sizeDelta = new Vector2(90f, 40f);
+                tr.anchoredPosition = new Vector2(i * 63f, 0f);
+                tr.sizeDelta = new Vector2(60f, 40f);
 
                 var btn = tabGo.AddComponent<Button>();
                 btn.targetGraphic = bodyBg;
                 btn.onClick.AddListener(() => GameManager.Instance?.SetViewingPhase((GamePhase)idx));
                 tabGo.AddComponent<UIButtonJuice>();
 
-                var txt = UIStyleKit.CreateText("Txt", tabGo.transform, 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                var txt = UIStyleKit.CreateText("Txt", tabGo.transform, 12, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
                 UIStyleKit.StretchFull(txt.GetComponent<RectTransform>());
                 txt.text = tabNames[i];
 
@@ -1050,7 +1064,7 @@ namespace OneSecondDelivery.UI
 
             var treeSub = UIStyleKit.CreateText("Sub", treeBtnGo.transform, 12, FontStyle.Normal, new Color(0.92f, 0.88f, 1f, 1f), TextAnchor.MiddleLeft);
             treeSub.verticalOverflow = VerticalWrapMode.Truncate;
-            treeSub.text = "39개 노드 · 4단계 줌아웃 해금";
+            treeSub.text = "69개 노드 · 6단계 줌아웃 · [M] 메타";
             var tsr = treeSub.GetComponent<RectTransform>();
             tsr.anchorMin = new Vector2(0f, 0.10f);
             tsr.anchorMax = new Vector2(1f, 0.46f);
@@ -1108,7 +1122,7 @@ namespace OneSecondDelivery.UI
 
             _rebirthBtnSubText = UIStyleKit.CreateText("Sub", rebirthGo.transform, 12, FontStyle.Normal, Color.white, TextAnchor.MiddleLeft);
             _rebirthBtnSubText.verticalOverflow = VerticalWrapMode.Truncate;
-            _rebirthBtnSubText.text = "환생 0/6 · 정책 & 랜드마크";
+            _rebirthBtnSubText.text = "환생 0/6 · 루트 · 각인 · 계약";
             var rsr = _rebirthBtnSubText.GetComponent<RectTransform>();
             rsr.anchorMin = new Vector2(0f, 0.10f);
             rsr.anchorMax = new Vector2(1f, 0.46f);
@@ -1192,6 +1206,205 @@ namespace OneSecondDelivery.UI
             };
             btn.onClick.AddListener(() => { if (slot.HasSkill) GameManager.Instance?.TryPurchaseSkill(slot.CurrentSkillId); });
             return slot;
+        }
+
+
+        private void BuildProgressionStrip(Transform parent)
+        {
+            // 액티브 4종 쿨다운 스트립 (좌하단)
+            var strip = new GameObject("ActiveSkillStrip");
+            strip.transform.SetParent(parent, false);
+            var sr = strip.AddComponent<RectTransform>();
+            sr.anchorMin = new Vector2(0f, 0f);
+            sr.anchorMax = new Vector2(0f, 0f);
+            sr.pivot = new Vector2(0f, 0f);
+            sr.anchoredPosition = new Vector2(24f, 18f);
+            sr.sizeDelta = new Vector2(430f, 96f);
+
+            string[] names = { "집어 던지기", "특이점 붕괴", "피버 체인", "브랜드 팬덤" };
+            for (int i = 0; i < 4; i++)
+            {
+                var chip = UIStyleKit.CreateElevatedCard($"ActiveChip_{i}", strip.transform, _roundedSprite,
+                    new Color(0.09f, 0.12f, 0.18f, 0.9f), _config.uiBorderLight, _config.uiShadowColor, out _, out _);
+                var cr = chip.GetComponent<RectTransform>();
+                cr.anchorMin = new Vector2(0f, 1f);
+                cr.anchorMax = new Vector2(0f, 1f);
+                cr.pivot = new Vector2(0f, 1f);
+                cr.anchoredPosition = new Vector2(i * 106f, 0f);
+                cr.sizeDelta = new Vector2(100f, 62f);
+
+                var label = UIStyleKit.CreateText("Name", chip.transform, 12, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
+                label.text = names[i];
+                var lr = label.GetComponent<RectTransform>();
+                lr.anchorMin = new Vector2(0f, 0.52f);
+                lr.anchorMax = new Vector2(1f, 0.96f);
+                lr.offsetMin = new Vector2(8f, 0f);
+                lr.offsetMax = new Vector2(-6f, -2f);
+
+                var state = UIStyleKit.CreateText("State", chip.transform, 11, FontStyle.Bold, _config.uiTextSecondary, TextAnchor.MiddleLeft);
+                var stR = state.GetComponent<RectTransform>();
+                stR.anchorMin = new Vector2(0f, 0.20f);
+                stR.anchorMax = new Vector2(1f, 0.52f);
+                stR.offsetMin = new Vector2(8f, 0f);
+                stR.offsetMax = new Vector2(-6f, 0f);
+                _activeSkillTexts[i] = state;
+
+                var barBg = new GameObject("CdBg");
+                barBg.transform.SetParent(chip.transform, false);
+                var bgi = barBg.AddComponent<Image>();
+                bgi.color = new Color(0.06f, 0.08f, 0.12f, 0.9f);
+                bgi.raycastTarget = false;
+                var bgr = barBg.GetComponent<RectTransform>();
+                bgr.anchorMin = new Vector2(0f, 0.08f);
+                bgr.anchorMax = new Vector2(1f, 0.18f);
+                bgr.offsetMin = new Vector2(8f, 0f);
+                bgr.offsetMax = new Vector2(-8f, 0f);
+
+                var fillGo = new GameObject("Fill");
+                fillGo.transform.SetParent(barBg.transform, false);
+                var fill = fillGo.AddComponent<Image>();
+                fill.sprite = ProceduralVisuals.CreateRoundedSprite(64, 32, 6);
+                fill.type = Image.Type.Filled;
+                fill.fillMethod = Image.FillMethod.Horizontal;
+                fill.raycastTarget = false;
+                UIStyleKit.StretchFull(fillGo.GetComponent<RectTransform>());
+                _activeSkillFills[i] = fill;
+            }
+
+            // Phase 계약 칩 (상단 중앙 아래)
+            var chipCard = UIStyleKit.CreateElevatedCard("ContractChip", parent, _roundedSprite,
+                new Color(0.08f, 0.11f, 0.16f, 0.92f), _config.uiBorderLight, _config.uiShadowColor, out _, out _);
+            _contractChipBg = chipCard.GetComponent<Image>();
+            var ccr = chipCard.GetComponent<RectTransform>();
+            ccr.anchorMin = new Vector2(0.5f, 1f);
+            ccr.anchorMax = new Vector2(0.5f, 1f);
+            ccr.pivot = new Vector2(0.5f, 1f);
+            ccr.anchoredPosition = new Vector2(-18f, -176f);
+            ccr.sizeDelta = new Vector2(530f, 30f);
+
+            _contractChipText = UIStyleKit.CreateText("ContractTxt", chipCard.transform, 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            UIStyleKit.StretchFull(_contractChipText.GetComponent<RectTransform>());
+        }
+
+        private void UpdateProgressionStrip()
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null) return;
+
+            PlayerStateForActives(gm, out string[] states, out float[] ratios, out Color[] colors);
+            for (int i = 0; i < 4; i++)
+            {
+                if (_activeSkillTexts[i] != null) _activeSkillTexts[i].text = states[i];
+                if (_activeSkillTexts[i] != null) _activeSkillTexts[i].color = colors[i];
+                if (_activeSkillFills[i] != null)
+                {
+                    _activeSkillFills[i].fillAmount = Mathf.Clamp01(ratios[i]);
+                    _activeSkillFills[i].color = colors[i];
+                }
+            }
+
+            if (_contractChipText != null)
+            {
+                PhaseContractBoard board = gm.GetPhaseBoard(gm.HighestUnlockedPhase);
+                SkillId gate = gm.HighestUnlockedPhase switch
+                {
+                    GamePhase.Neighborhood => SkillId.UnlockPhase2City,
+                    GamePhase.City => SkillId.UnlockMetro,
+                    GamePhase.Metro => SkillId.UnlockPhase3National,
+                    GamePhase.National => SkillId.UnlockContinental,
+                    GamePhase.Continental => SkillId.UnlockPhase4Global,
+                    _ => SkillId.UnlockOrbitalRocket
+                };
+                SkillDefinition gateDef = SkillDatabase.Get(gate);
+                string gateName = gateDef != null ? gateDef.Title : "엔딩";
+                float stayLeft = Mathf.Max(0f, gm.Config.contractStayMinSeconds - board.StaySeconds);
+                string state = gm.IsGateContractSatisfied(gate)
+                    ? (gm.CanPurchaseSkill(gate) ? "지금 해금 가능!" : "계약 완료 — 자금 대기")
+                    : "진행 중";
+                _contractChipText.text = $"[{gm.HighestUnlockedPhase}] 계약 {board.CompletedCount}/{gm.Config.contractStayRequiredCount}"
+                    + (stayLeft > 0f ? $" · 체류 {NumberFormatter.FormatTime(stayLeft)} 남음" : " · 체류 완료")
+                    + $" — 다음 허가: {gateName} ({state})";
+            }
+        }
+
+        private void PlayerStateForActives(GameManager gm, out string[] states, out float[] ratios, out Color[] colors)
+        {
+            states = new string[4];
+            ratios = new float[4];
+            colors = new Color[4];
+
+            int tossLv = gm.GetSkillLevel(SkillId.CargoToss);
+            states[0] = tossLv <= 0 ? "미해금" : (gm.ViewingPhase == GamePhase.Neighborhood ? "좌클릭 홀드" : "동네 전용");
+            ratios[0] = tossLv <= 0 ? 0f : 1f;
+            colors[0] = tossLv <= 0 ? _config.uiTextSecondary : _config.boostedRouteLineColor;
+
+            int singLv = gm.GetSkillLevel(SkillId.SingularityCollapse);
+            float cd = ActiveSkillController.Instance != null ? ActiveSkillController.Instance.SingularityCooldownRemaining : 0f;
+            if (singLv <= 0)
+            {
+                states[1] = "미해금";
+                ratios[1] = 0f;
+                colors[1] = _config.uiTextSecondary;
+            }
+            else if (ActiveSkillController.Instance != null && ActiveSkillController.Instance.IsSingularityActive)
+            {
+                states[1] = "붕괴 중!";
+                ratios[1] = 1f;
+                colors[1] = _config.phase4PurpleColor;
+            }
+            else if (cd > 0f)
+            {
+                states[1] = $"쿨 {cd:0.0}s";
+                ratios[1] = 1f - Mathf.Clamp01(cd / gm.Config.singularityCooldown);
+                colors[1] = _config.uiTextSecondary;
+            }
+            else
+            {
+                states[1] = "우클릭 홀드";
+                ratios[1] = 1f;
+                colors[1] = _config.phase4PurpleColor;
+            }
+
+            int chainLv = gm.GetSkillLevel(SkillId.FeverChain);
+            FeverAndRushManager fever = FeverAndRushManager.Instance;
+            if (chainLv <= 0)
+            {
+                states[2] = "미해금";
+                ratios[2] = 0f;
+                colors[2] = _config.uiTextSecondary;
+            }
+            else if (fever != null && fever.IsFeverActive)
+            {
+                states[2] = $"체인 {fever.FeverChainDeliveries}건 +{fever.FeverChainBonusSeconds:0.0}s";
+                ratios[2] = Mathf.Clamp01(fever.FeverChainBonusSeconds / 15f);
+                colors[2] = _config.phase4GoldColor;
+            }
+            else
+            {
+                states[2] = "피버 대기";
+                ratios[2] = 0f;
+                colors[2] = _config.uiTextSecondary;
+            }
+
+            int fandomLv = gm.GetSkillLevel(SkillId.ViralFandom);
+            if (fandomLv <= 0)
+            {
+                states[3] = "미해금";
+                ratios[3] = 0f;
+                colors[3] = _config.uiTextSecondary;
+            }
+            else if (ActiveSkillController.Instance != null && ActiveSkillController.Instance.IsFandomActive)
+            {
+                states[3] = "팬덤 폭발!";
+                ratios[3] = 1f;
+                colors[3] = _config.phase4GoldColor;
+            }
+            else
+            {
+                states[3] = $"{gm.ComboCount}/{gm.ViralComboThreshold} 콤보";
+                ratios[3] = gm.ViralComboThreshold > 0 ? Mathf.Clamp01((float)gm.ComboCount / gm.ViralComboThreshold) : 0f;
+                colors[3] = _config.boostedRouteLineColor;
+            }
         }
 
         private void BuildToastContainer(Transform parent)
@@ -1342,7 +1555,7 @@ namespace OneSecondDelivery.UI
             var gm = GameManager.Instance;
             if (_rebirthBtnSubText != null)
             {
-                _rebirthBtnSubText.text = $"환생 {gm.RebirthCount}/6 · 정책 & 랜드마크";
+                _rebirthBtnSubText.text = $"환생 {gm.RebirthCount}/6 · 루트 · 각인 · 계약";
             }
             if (_rebirthModal == null || !_rebirthModal.activeSelf) return;
 
@@ -1359,7 +1572,8 @@ namespace OneSecondDelivery.UI
                 : $"진행 조건: <color=#FF6B6B>{requiredPhase} 진출 필요</color> (현재 {gm.HighestUnlockedPhase})";
 
             _rebirthModalSummaryText.text =
-                $"누적 환생: <b>{gm.RebirthCount} / 6회</b>  (진엔딩 조건: 6회 이상 + 성층권 허가증)\n" +
+                $"누적 환생: <b>{gm.RebirthCount} / 6회</b>  [7사이클]  (진엔딩 조건: 6회 이상 + 성층권 허가증)\n" +
+                $"특화 루트: <b>{GameManager.GetRouteTitle(gm.ActiveRoute)}</b> · 계약 인장 x{gm.ContractSeals} · 각인 포인트 {gm.EngravingPointsAvailable}pt\n" +
                 $"현재 영구 배율: <b>x{gm.GetRebirthPermanentMultiplier():F2}</b>  (특허 포인트 {gm.PatentPoints}" +
                 (gm.PatentPoints > 6 ? $", 초과분 +{(gm.PatentPoints - 6) * 5}%" : "") + $")\n" +
                 $"활성 정책: <b>{gm.ActivePolicy}</b>\n" +
@@ -1377,8 +1591,9 @@ namespace OneSecondDelivery.UI
 
             int lmLvl = gm.GetLandmarkLevel(gm.ViewingPhase);
             double lmCost = gm.GetLandmarkUpgradeCost(gm.ViewingPhase);
-            _landmarkBtnText.text = lmLvl >= 5
-                ? $"[{gm.ViewingPhase}] 랜드마크 Lv.5 MAX (+150%)"
+            int lmMax = gm.LandmarkMaxLevel;
+            _landmarkBtnText.text = lmLvl >= lmMax
+                ? $"[{gm.ViewingPhase}] 랜드마크 Lv.{lmMax} MAX (+{lmMax * gm.GetLandmarkBonusPerLevel() * 100d:0}%)"
                 : $"[{gm.ViewingPhase}] 랜드마크 Lv.{lmLvl}→{lmLvl + 1} (₩{NumberFormatter.FormatCompact(lmCost)})";
         }
 

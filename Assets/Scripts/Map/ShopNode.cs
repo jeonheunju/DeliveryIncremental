@@ -158,6 +158,49 @@ namespace OneSecondDelivery.Map
             }
         }
 
+        // ─── v3.0 B안: 집어 던지기 / 브랜드 팬덤 ───
+
+        private float _fandomAuraTimer;
+        private MeshRenderer _sweepRingRendererCache;
+
+        /// <summary>CargoToss: 상자를 손에 집는다(시각 스택에서 1개 제거).</summary>
+        public bool TakeParcelsForToss(int count)
+        {
+            if (QueuedCount <= 0) return false;
+
+            QueuedCount--;
+            if (_visualStack.Count > 0)
+            {
+                int lastIdx = _visualStack.Count - 1;
+                ParcelBox box = _visualStack[lastIdx];
+                _visualStack.RemoveAt(lastIdx);
+                if (box != null) box.ReturnToPool();
+            }
+            RefreshBadgeCount();
+            return true;
+        }
+
+        /// <summary>CargoToss 취소 시 집었던 상자를 되돌려 놓는다.</summary>
+        public void ReturnTossedParcels(int count)
+        {
+            EnqueueParcel(Mathf.Max(0, count));
+        }
+
+        /// <summary>ViralFandom: 발동 중 황금 오라(스윕 링을 황금색으로 계속 펄스).</summary>
+        public void SetFandomAura(bool active)
+        {
+            if (!active) return;
+            _fandomAuraTimer = 0.6f;
+            if (_sweepRing == null) return;
+            if (_sweepRingRendererCache == null) _sweepRingRendererCache = _sweepRing.GetComponent<MeshRenderer>();
+            if (_sweepRingRendererCache != null && _sweepRingRendererCache.material != null)
+            {
+                _sweepRingRendererCache.material.color = _config != null ? _config.phase4GoldColor : Color.yellow;
+            }
+            _sweepRing.gameObject.SetActive(true);
+            _sweepAnimTimer = 0.42f;
+        }
+
         private Vector3 GetStackSlotWorldPosition(int slotIndex)
         {
             const int cols = 3;

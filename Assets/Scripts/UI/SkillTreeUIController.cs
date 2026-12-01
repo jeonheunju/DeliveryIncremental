@@ -39,7 +39,7 @@ namespace OneSecondDelivery.UI
     }
 
     /// <summary>
-    /// 리뉴얼된 인터랙티브 39노드 스킬 트리 UI:
+    /// 리뉴얼된 인터랙티브 69노드 스킬 트리 UI:
     /// 도트 그리드 배경, 5개 브랜치 구역 라벨, 프로시저럴 아이콘, 레벨 프로그레스 바, 드롭 섀도우, 호버 툴팁을 제공한다.
     /// </summary>
     public sealed class SkillTreeUIController : MonoBehaviour
@@ -160,7 +160,9 @@ namespace OneSecondDelivery.UI
             {
                 GamePhase.Neighborhood => 320f,
                 GamePhase.City => 40f,
-                GamePhase.National => -260f,
+                GamePhase.Metro => -220f,
+                GamePhase.National => -280f,
+                GamePhase.Continental => -520f,
                 _ => -560f
             };
             _graphContainer.anchoredPosition = new Vector2(0f, targetY);
@@ -189,7 +191,7 @@ namespace OneSecondDelivery.UI
 
                 bool phaseOk = (int)gm.HighestUnlockedPhase >= (int)def.RequiredPhase;
                 string lockLabel = !phaseOk
-                    ? $"Phase {(int)def.RequiredPhase + 1} 필요"
+                    ? $"{GameManager.GetPhaseLabel(def.RequiredPhase)} 필요"
                     : "선행: " + BuildMissingPrerequisiteLabel(gm, def);
                 view.LevelText.text = maxed ? "MAX" : $"{lvl}/{def.MaxLevel}";
                 view.CostText.text = maxed ? "완료" : (prereqOk ? NumberFormatter.FormatMoney(gm.GetSkillCost(def.Id)) : lockLabel);
@@ -313,14 +315,17 @@ namespace OneSecondDelivery.UI
                 bool phaseOk = (int)gm.HighestUnlockedPhase >= (int)def.RequiredPhase;
                 _tipCostText.text = phaseOk
                     ? $"선행 필요: {BuildMissingPrerequisiteLabel(gm, def)}"
-                    : $"Phase {(int)def.RequiredPhase + 1} 진출 필요";
+                    : $"{GameManager.GetPhaseLabel(def.RequiredPhase)} 진출 필요";
                 _tipCostText.color = _config.warningRedColor;
             }
             else
             {
                 double cost = gm.GetSkillCost(id);
-                _tipCostText.text = $"해금 비용: {NumberFormatter.FormatMoney(cost)}";
-                _tipCostText.color = gm.Money >= cost ? _config.phase4GoldColor : Color.white;
+                string gateReason = gm.GetGateLockReason(id);
+                _tipCostText.text = string.IsNullOrEmpty(gateReason)
+                    ? $"해금 비용: {NumberFormatter.FormatMoney(cost)}"
+                    : $"해금 비용: {NumberFormatter.FormatMoney(cost)} · {gateReason}";
+                _tipCostText.color = gm.Money >= cost && string.IsNullOrEmpty(gateReason) ? _config.phase4GoldColor : Color.white;
             }
         }
 
@@ -425,6 +430,12 @@ namespace OneSecondDelivery.UI
             CreateZoneChip(parent, "FLEET EXPANSION · 물량/편대 증설", new Vector2(430f, -620f), _config.phase3RedColor);
             CreateZoneChip(parent, "ACTIVE CURSOR · 오라/스윕/VIP", new Vector2(620f, -245f), _config.boostedRouteLineColor, 250f);
             CreateZoneChip(parent, "ECONOMY & FEVER · 단가/피버 폭주", new Vector2(-460f, 540f), _config.phase4GoldColor);
+            CreateZoneChip(parent, "SERVICE CONTRACTS · 정비 계약(Lv.4~5 잠금)", new Vector2(-760f, -720f), _config.phase3RedColor, 330f);
+            CreateZoneChip(parent, "PERMITS · 중간 허가 5종", new Vector2(760f, -720f), _config.phase2OrangeColor, 290f);
+            CreateZoneChip(parent, "ECONOMY DEEP · 경제 심화 5종", new Vector2(-960f, -720f), _config.phase4GoldColor, 300f);
+            CreateZoneChip(parent, "ACTIVE EVOLUTION · 액티브 4종", new Vector2(960f, -600f), _config.boostedRouteLineColor, 300f);
+            CreateZoneChip(parent, "METRO 2.5 · 수도권", new Vector2(-320f, 820f), _config.metroCyanColor, 260f);
+            CreateZoneChip(parent, "CONTINENTAL 3.5 · 대륙", new Vector2(320f, 820f), _config.continentalPurpleColor, 260f);
         }
 
         private void CreateZoneChip(Transform parent, string text, Vector2 pos, Color accent, float width = 310f)
@@ -465,7 +476,8 @@ namespace OneSecondDelivery.UI
 
         private void CreateSkillNode(Transform parent, SkillDefinition def)
         {
-            bool isMajor = def.Id == SkillId.UnlockPhase2City || def.Id == SkillId.UnlockPhase3National ||
+            bool isMajor = def.Id == SkillId.UnlockPhase2City || def.Id == SkillId.UnlockMetro ||
+                           def.Id == SkillId.UnlockPhase3National || def.Id == SkillId.UnlockContinental ||
                            def.Id == SkillId.UnlockPhase4Global || def.Id == SkillId.UnlockOrbitalRocket;
 
             var cardGo = UIStyleKit.CreateElevatedCard($"Node_{def.Id}", parent, _roundedSprite, _config.uiGlassCard, _config.uiBorderLight, _config.uiShadowColor, out Image innerBg, out Image borderBg);
