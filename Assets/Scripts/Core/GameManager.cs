@@ -93,14 +93,36 @@ namespace OneSecondDelivery.Core
         public bool HasRebirthPerk(RebirthPerkId perk) => _unlockedPerks.Contains(perk);
         public int GetLandmarkLevel(GamePhase phase) => _landmarkLevels[Mathf.Clamp((int)phase, 0, 3)];
 
+        // 6회 환생 2~3시간 곡선: 회차별 목표 누적 수익 (이후 회차는 x4씩 증가)
+        private static readonly double[] RebirthRequirements =
+        {
+            1_800_000d, 16_000_000d, 126_000_000d, 1_260_000_000d, 25_000_000_000d, 200_000_000_000d
+        };
+
         public double GetNextRebirthRequirement()
         {
-            return Math.Round(25000d * Math.Pow(11.5d, RebirthCount));
+            if (RebirthCount < RebirthRequirements.Length) return RebirthRequirements[RebirthCount];
+            double last = RebirthRequirements[RebirthRequirements.Length - 1];
+            return Math.Round(last * Math.Pow(4d, RebirthCount - RebirthRequirements.Length + 1));
+        }
+
+        /// <summary>해당 회차 환생이 요구하는 최소 진행 단계 (즉시 환생 반복 방지).</summary>
+        public GamePhase GetRebirthRequiredPhase()
+        {
+            return RebirthCount switch
+            {
+                0 => GamePhase.City,
+                1 => GamePhase.City,
+                2 => GamePhase.National,
+                3 => GamePhase.National,
+                _ => GamePhase.Global
+            };
         }
 
         public bool CanRebirth()
         {
-            return TotalEarned >= GetNextRebirthRequirement();
+            return TotalEarned >= GetNextRebirthRequirement()
+                && (int)HighestUnlockedPhase >= (int)GetRebirthRequiredPhase();
         }
 
         public RebirthPerkId? GetNextUnlockablePerk()
@@ -123,7 +145,7 @@ namespace OneSecondDelivery.Core
             if (HasRebirthPerk(RebirthPerkId.DimensionalPortal)) mult *= 1.65d;
             if (HasRebirthPerk(RebirthPerkId.QuantumDuplicate)) mult *= 1.75d;
             if (HasRebirthPerk(RebirthPerkId.OrbitalClearance)) mult *= 2.0d;
-            if (RebirthCount > 6) mult *= Math.Pow(1.65d, RebirthCount - 6);
+            if (RebirthCount > 6) mult *= Math.Pow(1.35d, RebirthCount - 6);
             return mult;
         }
 
@@ -160,13 +182,13 @@ namespace OneSecondDelivery.Core
         {
             get
             {
-                double m = Math.Pow(1.18d, GetSkillLevel(SkillId.PremiumPricing))
+                double m = Math.Pow(1.15d, GetSkillLevel(SkillId.PremiumPricing))
                     * (IsFastMode ? config.fastDemoMultiplier : 1d)
                     * GetRebirthPermanentMultiplier();
-                if (HasTrafficHack) m *= 1.25d;
-                if (HasUndergroundHyperloop) m *= 1.30d;
-                if (HasOrbitalRailgun) m *= 1.80d;
-                if (HasViralReviewBoom && ComboCount >= 25) m *= 1.65d;
+                if (HasTrafficHack) m *= 1.15d;
+                if (HasUndergroundHyperloop) m *= 1.20d;
+                if (HasOrbitalRailgun) m *= 1.50d;
+                if (HasViralReviewBoom && ComboCount >= 25) m *= 1.40d;
                 return m;
             }
         }
@@ -607,7 +629,7 @@ namespace OneSecondDelivery.Core
             if (ComboCount > MaxCombo) MaxCombo = ComboCount;
             ComboTimer = ComboDuration;
 
-            float comboStep = ActivePolicy == LogisticsPolicy.HyperCombo ? 0.065f : 0.03f;
+            float comboStep = ActivePolicy == LogisticsPolicy.HyperCombo ? 0.045f : 0.02f;
             float comboMultiplier = 1f + Mathf.Min(ComboCount - 1, ComboMaxCap) * comboStep;
             float boostMultiplier = wasBoosted ? AuraRevenueMultiplier * (ActivePolicy == LogisticsPolicy.DroneAllIn ? 1.45f : 1f) : 1f;
             float bundleBonus = safeCount > 1 ? 1f + Mathf.Log(safeCount, 2f) * 0.16f : 1f;

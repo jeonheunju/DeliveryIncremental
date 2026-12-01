@@ -98,9 +98,9 @@ namespace OneSecondDelivery.Core
         public double startingMoney = 0d;
 
         [Header("Phase 2~4 Macro Economy & Pacing (2.5h / 6-Rebirth Tuned)")]
-        public double phase2BaseReward = 55d;
+        public double phase2BaseReward = 48d;
         public double phase3BaseReward = 680d;
-        public double phase4BaseReward = 15000d;
+        public double phase4BaseReward = 4200d;
         public double rocketBaseReward = 450000d;
         public float fastDemoMultiplier = 3.0f;
 
@@ -109,8 +109,8 @@ namespace OneSecondDelivery.Core
         public float auraRadiusPerLevel = 1.15f;
         public float baseAuraSpeedMultiplier = 2.7f;
         public float auraSpeedMultPerLevel = 0.45f;
-        public float baseAuraRevenueMultiplier = 1.45f;
-        public float auraRevenueMultPerLevel = 0.22f;
+        public float baseAuraRevenueMultiplier = 1.25f;
+        public float auraRevenueMultPerLevel = 0.18f;
         public float auraSweepCooldown = 0.15f;
         public float sweepTransferRange = 17f;
 
@@ -118,9 +118,9 @@ namespace OneSecondDelivery.Core
         public float rushIntervalSeconds = 45f;
         public float rushDurationSeconds = 15f;
         public float rushSpawnMultiplier = 3f;
-        public float rushRevenueMultiplier = 1.5f;
+        public float rushRevenueMultiplier = 1.3f;
         public float feverDurationSeconds = 10f;
-        public float feverRevenueMultiplier = 2.2f;
+        public float feverRevenueMultiplier = 1.9f;
         public float feverSpeedMultiplier = 1.75f;
         public float goldenSpawnInterval = 24f;
         public float goldenOrderDuration = 10.5f;

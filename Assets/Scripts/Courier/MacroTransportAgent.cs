@@ -36,6 +36,22 @@ namespace OneSecondDelivery.Courier
 
         public GamePhase Phase => _route != null ? _route.Phase : GamePhase.City;
         public VehicleTier Tier => _tier;
+        public RouteLineVisual Route => _route;
+
+        /// <summary>이 차량이 한 번에 싣는 최대 택배 수.</summary>
+        public int CargoCapacity => GetCarryCapacityForTier();
+
+        /// <summary>왕복 1회에 걸리는 시간(초). 숨은 단계 패시브 수익 추정에 사용.</summary>
+        public float RoundTripSeconds
+        {
+            get
+            {
+                if (_route == null) return 1f;
+                float length = Mathf.Max(10f, _route.TotalLength);
+                float speed = Mathf.Max(1f, ComputeWorldSpeed());
+                return (2f * length) / speed + 0.24f;
+            }
+        }
         public bool IsBoosted => _boostTimer > 0f || (FeverAndRushManager.Instance != null && FeverAndRushManager.Instance.IsFeverActive);
 
         public static MacroTransportAgent Create(Transform parent, RouteLineVisual route, VehicleTier tier, GameConfig config, float initialT)

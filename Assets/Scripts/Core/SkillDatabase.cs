@@ -116,7 +116,7 @@ namespace OneSecondDelivery.Core
                     SkillId.MagneticBlackhole
                 },
                 GamePhase.Neighborhood,
-                1, 15000d, 1.0d));
+                1, 45000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockEBike,
@@ -171,7 +171,7 @@ namespace OneSecondDelivery.Core
                     SkillId.UndergroundHyperloop
                 },
                 GamePhase.City,
-                1, 1500000d, 1.0d));
+                1, 3500000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockTrailer,
@@ -214,7 +214,7 @@ namespace OneSecondDelivery.Core
                     SkillId.DroneAirdrop
                 },
                 GamePhase.National,
-                1, 150000000d, 1.0d));
+                1, 260000000d, 1.0d));
 
             Register(new SkillDefinition(
                 SkillId.UnlockShip,
@@ -257,7 +257,7 @@ namespace OneSecondDelivery.Core
                     SkillId.TrainCarExpansion
                 },
                 GamePhase.Global,
-                1, 120000000000d, 1.0d));
+                1, 600000000000d, 1.0d));
 
             // ─── 2. AUTOMATION & RULE BREAKERS ───
             Register(new SkillDefinition(

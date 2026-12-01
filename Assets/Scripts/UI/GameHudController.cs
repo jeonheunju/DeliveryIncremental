@@ -1332,17 +1332,26 @@ namespace OneSecondDelivery.UI
                 ? $"{GameManager.GetPerkTitle(nextPerk.Value)}\n  → {GameManager.GetPerkDescription(nextPerk.Value)}"
                 : "모든 특허 해금 완료! (추가 환생 시 영구 배율 x1.65)";
 
+            GamePhase requiredPhase = gm.GetRebirthRequiredPhase();
+            bool phaseReady = (int)gm.HighestUnlockedPhase >= (int)requiredPhase;
+            string phaseLine = phaseReady
+                ? $"진행 조건: <b>충족</b> ({requiredPhase} 진출 완료)"
+                : $"진행 조건: <color=#FF6B6B>{requiredPhase} 진출 필요</color> (현재 {gm.HighestUnlockedPhase})";
+
             _rebirthModalSummaryText.text =
                 $"누적 환생: <b>{gm.RebirthCount} / 6회</b>  (진엔딩 조건: 6회 이상 + 성층권 허가증)\n" +
                 $"현재 영구 배율: <b>x{gm.GetRebirthPermanentMultiplier():F2}</b>   |   활성 정책: <b>{gm.ActivePolicy}</b>\n" +
-                $"이번 회차 누적 수익: ₩{NumberFormatter.FormatCompact(gm.TotalEarned)} / 목표 ₩{NumberFormatter.FormatCompact(req)}\n\n" +
+                $"이번 회차 누적 수익: ₩{NumberFormatter.FormatCompact(gm.TotalEarned)} / 목표 ₩{NumberFormatter.FormatCompact(req)}\n" +
+                $"{phaseLine}\n\n" +
                 $"<color=#FFB800>다음 환생 보상:</color> {nextInfo}";
 
             bool can = gm.CanRebirth();
             _rebirthExecuteBtn.interactable = can;
             _rebirthExecuteText.text = can
-                ? $"★ 지금 환생하기! (새 특허 해금)"
-                : $"환생 필요 누적 수익: ₩{NumberFormatter.FormatCompact(req)}";
+                ? "★ 지금 환생하기! (새 특허 해금)"
+                : (!phaseReady
+                    ? $"{requiredPhase} 진출 후 환생 가능 (누적 ₩{NumberFormatter.FormatCompact(req)})"
+                    : $"환생 필요 누적 수익: ₩{NumberFormatter.FormatCompact(req)}");
 
             int lmLvl = gm.GetLandmarkLevel(gm.ViewingPhase);
             double lmCost = gm.GetLandmarkUpgradeCost(gm.ViewingPhase);

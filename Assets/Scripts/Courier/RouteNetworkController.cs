@@ -397,28 +397,57 @@ namespace OneSecondDelivery.Courier
                 }
 
                 PhaseNetwork net = kv.Value;
-                if (net.Agents.Count == 0) continue;
+                if (net.Agents.Count == 0 || net.Routes.Count == 0) continue;
 
+                // 숨은 단계의 실제 처리량(적재량 ÷ 왕복시간)과 허브 공급량 중 작은 값을 쓴다.
+                // (구버전은 차량 1대당 "기본단가 x 계수"를 그대로 더해, 노선 길이/적재량과 무관한
+                //  가짜 수치가 되어 숨은 단계 수익이 실플레이와 크게 어긋났다)
                 double baseReward = gm.GetPhaseBaseReward(phase);
-                double sumAgentDps = 0d;
+                double supplyPerSecond = GetHubSupplyPerSecond(phase);
+                int hubCount = Mathf.Max(1, _map.GetHubsInPhase(phase).Count);
+                double totalSupply = supplyPerSecond * hubCount; // 단계 전체 허브가 초당 공급하는 택배 수
+
+                // 차량 편대의 총 처리량(적재량 ÷ 왕복시간)과 허브 공급량 중 작은 쪽만 수익이 된다.
+                // 노선을 아무리 많이 그어도 공급 이상은 나오지 않는다.
+                double totalCapacity = 0d;
+                double weightedRevenue = 0d;
                 for (int a = 0; a < net.Agents.Count; a++)
                 {
                     MacroTransportAgent ag = net.Agents[a];
-                    if (ag == null) continue;
-                    double revMult = gm.GetVehicleRevenueMultiplier(ag.Tier);
-                    double tierFactor = phase switch
-                    {
-                        GamePhase.City => ag.Tier == VehicleTier.Bicycle ? 0.35d : 0.78d,
-                        GamePhase.National => ag.Tier == VehicleTier.Train ? 1.45d : 0.85d,
-                        GamePhase.Global => ag.Tier == VehicleTier.OrbitalRocket ? 2.8d : 1.05d,
-                        _ => 0.75d
-                    };
-                    sumAgentDps += baseReward * revMult * tierFactor;
+                    if (ag == null || ag.Route == null) continue;
+                    double perSecond = ag.CargoCapacity / Mathf.Max(0.2f, ag.RoundTripSeconds);
+                    totalCapacity += perSecond;
+                    weightedRevenue += perSecond * gm.GetVehicleRevenueMultiplier(ag.Tier);
                 }
-                passive += sumAgentDps;
+
+                if (totalCapacity <= 0d) continue;
+                double avgRevenue = weightedRevenue / totalCapacity;
+                double throughput2 = System.Math.Min(totalCapacity, totalSupply);
+                passive += throughput2 * baseReward * avgRevenue;
             }
 
             gm.SetPassiveHiddenPhaseDps(passive);
+        }
+
+        private static double GetHubSupplyPerSecond(GamePhase phase)
+        {
+            float interval = phase switch
+            {
+                GamePhase.City => 1.65f,
+                GamePhase.National => 1.35f,
+                GamePhase.Global => 1.10f,
+                _ => 1.65f
+            };
+            int batch = phase switch
+            {
+                GamePhase.City => 1,
+                GamePhase.National => 2,
+                GamePhase.Global => 3,
+                _ => 1
+            };
+            GameManager gm = GameManager.Instance;
+            double orderMult = gm != null ? gm.OrderSpawnMultiplier : 1d;
+            return (batch / interval) * orderMult;
         }
 
         private bool HasRouteBetween(GamePhase phase, MacroHubNode a, MacroHubNode b)

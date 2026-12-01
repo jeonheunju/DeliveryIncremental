@@ -96,25 +96,25 @@ MonoBehaviour:
   loadDurationPerBox: 0.13
   comboDuration: 3.4
   startingMoney: 0
-  phase2BaseReward: 55
+  phase2BaseReward: 48
   phase3BaseReward: 680
-  phase4BaseReward: 15000
+  phase4BaseReward: 4200
   rocketBaseReward: 450000
   fastDemoMultiplier: 3
   baseAuraRadius: 4.8
   auraRadiusPerLevel: 1.15
   baseAuraSpeedMultiplier: 2.7
   auraSpeedMultPerLevel: 0.45
-  baseAuraRevenueMultiplier: 1.45
-  auraRevenueMultPerLevel: 0.22
+  baseAuraRevenueMultiplier: 1.25
+  auraRevenueMultPerLevel: 0.18
   auraSweepCooldown: 0.15
   sweepTransferRange: 17
   rushIntervalSeconds: 45
   rushDurationSeconds: 15
   rushSpawnMultiplier: 3
-  rushRevenueMultiplier: 1.5
+  rushRevenueMultiplier: 1.3
   feverDurationSeconds: 10
-  feverRevenueMultiplier: 2.2
+  feverRevenueMultiplier: 1.9
   feverSpeedMultiplier: 1.75
   goldenSpawnInterval: 24
   goldenOrderDuration: 10.5
