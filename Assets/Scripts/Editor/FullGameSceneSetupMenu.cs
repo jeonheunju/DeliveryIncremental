@@ -41,7 +41,7 @@ namespace OneSecondDelivery.Editor
         }
 
         /// <summary>
-        /// Unity -batchmode -executeMethod 용 씬/에셋 구성, 33개 스킬 DAG, 4단계 진행 및 세이브/로드 스모크 검증.
+        /// Unity -batchmode -executeMethod 용 씬/에셋 구성, 39개 스킬 DAG, 4단계 진행 및 세이브/로드 스모크 검증.
         /// </summary>
         public static void VerifyRuntimeSmokeBatch()
         {
@@ -110,7 +110,7 @@ namespace OneSecondDelivery.Editor
                 }
             }
 
-            // 4. GameManager 온보딩 3단계 + 탈것 Lv.1->3 배율 + 4단계 진행 + 33개 스킬 + 세이브/로드 왕복 검증
+            // 4. GameManager 온보딩 3단계 + 탈것 Lv.1->3 배율 + 4단계 진행 + 39개 스킬 + 세이브/로드 왕복 검증
             var gmGo = new GameObject("SmokeTestGM");
             var gm = gmGo.AddComponent<GameManager>();
             gm.Initialize(cfg);

@@ -173,6 +173,10 @@ namespace OneSecondDelivery.UI
                     _rebirthModal.SetActive(!_rebirthModal.activeSelf);
                     RefreshRebirthModal();
                 }
+                if (_settingsModal != null && _settingsModal.activeSelf && InputAdapter.GetKeyDown(KeyCode.Escape))
+                {
+                    _settingsModal.SetActive(false);
+                }
                 UpdateRollingMoneyText();
                 UpdateDynamicBanners();
                 UpdateToasts();
@@ -318,13 +322,17 @@ namespace OneSecondDelivery.UI
             }
             if (_phaseBadgeText != null)
             {
-                _phaseBadgeText.text = viewing switch
+                string phaseLabel = viewing switch
                 {
                     GamePhase.Neighborhood => "PHASE 1 · 동네",
                     GamePhase.City => "PHASE 2 · 도시",
                     GamePhase.National => "PHASE 3 · 전국",
                     _ => "PHASE 4 · 전세계"
                 };
+                int landmarkLv = gm.GetLandmarkLevel(viewing);
+                _phaseBadgeText.text = landmarkLv > 0
+                    ? $"{phaseLabel} · 랜드마크 Lv.{landmarkLv} (+{landmarkLv * 30}%)"
+                    : phaseLabel;
             }
 
             if (_statsText != null)
@@ -1209,13 +1217,23 @@ namespace OneSecondDelivery.UI
 
         private void BuildSettingsModal(Transform parent)
         {
-            _settingsModal = UIStyleKit.CreateElevatedCard("SettingsModal", parent, _roundedSprite, _config.uiGlassDark, _config.uiBorderLight, _config.uiShadowColor, out _, out _);
-            var r = _settingsModal.GetComponent<RectTransform>();
+            // 뒤쪽 월드 입력을 막는 전체 화면 딤 레이어 (모달 카드는 이 레이어의 자식)
+            var layerGo = new GameObject("SettingsLayer");
+            layerGo.transform.SetParent(parent, false);
+            var layerImg = layerGo.AddComponent<Image>();
+            layerImg.color = new Color(0.02f, 0.03f, 0.05f, 0.62f);
+            layerImg.raycastTarget = true;
+            UIStyleKit.StretchFull(layerGo.GetComponent<RectTransform>());
+            _settingsModal = layerGo;
+
+            var card = UIStyleKit.CreateElevatedCard("SettingsModal", layerGo.transform, _roundedSprite, _config.uiGlassDark, _config.uiBorderLight, _config.uiShadowColor, out _, out _);
+            var r = card.GetComponent<RectTransform>();
             r.anchorMin = new Vector2(0.5f, 0.5f);
             r.anchorMax = new Vector2(0.5f, 0.5f);
             r.sizeDelta = new Vector2(480f, 456f);
+            Transform modalRoot = card.transform;
 
-            var title = UIStyleKit.CreateText("Title", _settingsModal.transform, 24, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            var title = UIStyleKit.CreateText("Title", modalRoot, 24, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             title.text = "게임 설정";
             var tr = title.GetComponent<RectTransform>();
             tr.anchorMin = new Vector2(0f, 0.85f);
@@ -1223,28 +1241,28 @@ namespace OneSecondDelivery.UI
             tr.offsetMin = Vector2.zero;
             tr.offsetMax = Vector2.zero;
 
-            _bgmSlider = CreateLabeledSlider(_settingsModal.transform, "BGM 볼륨", -74f, 0.42f, v =>
+            _bgmSlider = CreateLabeledSlider(modalRoot, "BGM 볼륨", -74f, 0.42f, v =>
             {
                 if (ProceduralAudioManager.Instance != null)
                     ProceduralAudioManager.Instance.SetVolumes(v, ProceduralAudioManager.Instance.SfxVolume);
             });
 
-            _sfxSlider = CreateLabeledSlider(_settingsModal.transform, "효과음(SFX) 볼륨", -130f, 0.78f, v =>
+            _sfxSlider = CreateLabeledSlider(modalRoot, "효과음(SFX) 볼륨", -130f, 0.78f, v =>
             {
                 if (ProceduralAudioManager.Instance != null)
                     ProceduralAudioManager.Instance.SetVolumes(ProceduralAudioManager.Instance.BgmVolume, v);
             });
 
-            var darkBtn = CreateModalButton(_settingsModal.transform, "상시 다크모드: OFF", -192f, _config.uiGlassCard, out _darkToggleText);
+            var darkBtn = CreateModalButton(modalRoot, "상시 다크모드: OFF", -192f, _config.uiGlassCard, out _darkToggleText);
             darkBtn.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.SetPermanentDarkMode(!GameManager.Instance.PermanentDarkMode); });
 
-            var fastBtn = CreateModalButton(_settingsModal.transform, "빠른 체험 모드 (3배속): OFF", -244f, _config.uiGlassCard, out _fastToggleText);
+            var fastBtn = CreateModalButton(modalRoot, "빠른 체험 모드 (3배속): OFF", -244f, _config.uiGlassCard, out _fastToggleText);
             fastBtn.onClick.AddListener(() => { if (GameManager.Instance != null) GameManager.Instance.SetFastMode(!GameManager.Instance.IsFastMode); });
 
-            var saveBtn = CreateModalButton(_settingsModal.transform, "지금 저장하기", -296f, _config.mintPrimaryColor, out _);
+            var saveBtn = CreateModalButton(modalRoot, "지금 저장하기", -296f, _config.mintPrimaryColor, out _);
             saveBtn.onClick.AddListener(() => GameManager.Instance?.SaveCurrentGame(true));
 
-            var resetBtn = CreateModalButton(_settingsModal.transform, "데이터 초기화 & 새 게임", -348f, _config.warningRedColor, out _);
+            var resetBtn = CreateModalButton(modalRoot, "데이터 초기화 & 새 게임", -348f, _config.warningRedColor, out _);
             resetBtn.onClick.AddListener(() =>
             {
                 SaveLoadManager.DeleteSave();
@@ -1252,7 +1270,7 @@ namespace OneSecondDelivery.UI
                 GameManager.Instance?.ResetRuntimeState(keepTitleOpen: true);
             });
 
-            var closeBtn = CreateModalButton(_settingsModal.transform, "닫기", -402f, new Color(0.24f, 0.28f, 0.36f, 1f), out _);
+            var closeBtn = CreateModalButton(modalRoot, "닫기", -402f, new Color(0.24f, 0.28f, 0.36f, 1f), out _);
             closeBtn.onClick.AddListener(() => _settingsModal.SetActive(false));
 
             _settingsModal.SetActive(false);

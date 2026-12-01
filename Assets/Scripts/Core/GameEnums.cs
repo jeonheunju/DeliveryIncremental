@@ -160,7 +160,8 @@ namespace OneSecondDelivery.Core
             {
                 string raw = abs >= 100d ? Math.Floor(abs).ToString("N0") :
                              abs >= 10d ? abs.ToString("0.#") :
-                             abs >= 1d ? abs.ToString("0.#") : "0";
+                             abs >= 1d ? abs.ToString("0.#") :
+                             abs.ToString("0.0");
                 return negative ? "-" + raw : raw;
             }
 

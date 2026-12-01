@@ -56,7 +56,7 @@ namespace OneSecondDelivery.Core
     /// <summary>
     /// 39개 노드로 구성된 v2.0 스킬 데이터베이스.
     /// 각 Phase의 핵심 강화를 마쳐야만 다음 맵 진출이 열리도록 선행 조건을 묶고,
-    /// 2시간 30분 / 6회 환생 볼륨에 맞춰 비용 커브를 재설계했다.
+    /// 6회 환생 (시뮬레이션 기준 40~90분) 볼륨에 맞춰 비용 커브를 재설계했다.
     /// </summary>
     public static class SkillDatabase
     {

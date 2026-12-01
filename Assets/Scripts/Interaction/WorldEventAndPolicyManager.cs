@@ -1,5 +1,6 @@
 using OneSecondDelivery.Core;
 using OneSecondDelivery.Feedback;
+using OneSecondDelivery.Map;
 using OneSecondDelivery.Visuals;
 using UnityEngine;
 
@@ -146,7 +147,24 @@ namespace OneSecondDelivery.Interaction
         {
             GamePhase phase = GameManager.Instance.ViewingPhase;
             float spread = 12f * _config.GetPhaseScale(phase);
-            _eventPos = new Vector3(Random.Range(-spread, spread), 0f, Random.Range(-spread * 0.7f, spread * 0.7f));
+
+            // 현재 보고 있는 단계의 '해금된 허브' 옆에 띄운다. 월드 원점 기준으로만 뽑으면
+            // Phase 3/4에서 허브와 무관한 화면 밖 좌표에 생겨 아무도 못 본다.
+            var anchors = new System.Collections.Generic.List<Vector3>();
+            if (WorldPhaseMapController.Instance != null)
+            {
+                var hubs = WorldPhaseMapController.Instance.GetHubsInPhase(phase);
+                for (int i = 0; i < hubs.Count; i++)
+                {
+                    if (hubs[i] != null && hubs[i].IsUnlocked) anchors.Add(hubs[i].HubPosition);
+                }
+            }
+
+            Vector3 center = anchors.Count > 0
+                ? anchors[Random.Range(0, anchors.Count)]
+                : Vector3.zero;
+            float jitter = anchors.Count > 0 ? 6.5f * _config.GetPhaseScale(phase) : spread;
+            _eventPos = new Vector3(center.x + Random.Range(-jitter, jitter), 0f, center.z + Random.Range(-jitter * 0.7f, jitter * 0.7f));
             _eventRoot.transform.position = _eventPos;
 
             bool isTraffic = Random.value < 0.55f;

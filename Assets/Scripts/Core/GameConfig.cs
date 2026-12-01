@@ -84,7 +84,7 @@ namespace OneSecondDelivery.Core
         public float[] phaseDistances = { 54f, 138f, 365f, 1080f };
         public float[] phaseScaleFactors = { 1.0f, 2.8f, 7.4f, 16.5f };
 
-        [Header("Phase 1 Neighborhood Couriers & Economy (2.5h Rebalanced)")]
+        [Header("Phase 1 Neighborhood Couriers & Economy (Rebirth-Tuned)")]
         public float walkSpeed = 3.8f;
         public float bicycleSpeed = 8.8f;
         public int baseCarryCapacity = 1;
@@ -97,7 +97,7 @@ namespace OneSecondDelivery.Core
         public float comboDuration = 3.4f;
         public double startingMoney = 0d;
 
-        [Header("Phase 2~4 Macro Economy & Pacing (2.5h / 6-Rebirth Tuned)")]
+        [Header("Phase 2~4 Macro Economy & Pacing (6-Rebirth Tuned)")]
         public double phase2BaseReward = 48d;
         public double phase3BaseReward = 680d;
         public double phase4BaseReward = 4200d;
