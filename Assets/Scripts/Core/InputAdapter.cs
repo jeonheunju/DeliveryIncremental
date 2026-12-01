@@ -65,6 +65,15 @@ namespace OneSecondDelivery.Core
 #endif
         }
 
+        public static bool GetMouseMiddleHeld()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Mouse.current != null && Mouse.current.middleButton.isPressed;
+#else
+            return Input.GetMouseButton(2);
+#endif
+        }
+
         public static float GetMouseScrollDeltaY()
         {
 #if ENABLE_INPUT_SYSTEM

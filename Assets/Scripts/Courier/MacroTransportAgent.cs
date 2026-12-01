@@ -29,6 +29,8 @@ namespace OneSecondDelivery.Courier
         private int _carriedParcels;
         private float _waitTimer;
         private float _droneAssistTimer;
+        private float _greenWaveTimer = 5f;
+        private float _hyperloopCooldown;
         private float _boostTimer;
         private float _boostSpeedMult = 1f;
         private float _boostRevMult = 1f;
@@ -94,6 +96,7 @@ namespace OneSecondDelivery.Courier
 
             PickupFromHub(_forwardDir ? route.HubA : route.HubB);
             UpdatePoseImmediate();
+            TryHyperloopJump();
         }
 
         public void SyncTrainCars()
@@ -133,6 +136,8 @@ namespace OneSecondDelivery.Courier
 
         private void Update()
         {
+            if (_hyperloopCooldown > 0f) _hyperloopCooldown -= Time.deltaTime;
+
             if (_route == null || _config == null || GameManager.Instance == null || GameManager.Instance.IsTitleOpen)
             {
                 return;
@@ -148,6 +153,8 @@ namespace OneSecondDelivery.Courier
                     _boostRevMult = 1f;
                 }
             }
+
+            UpdateGreenWave();
 
             if (_waitTimer > 0f)
             {
@@ -246,6 +253,44 @@ namespace OneSecondDelivery.Courier
             _boostedOnLeg = _boostTimer > 0f;
         }
 
+        /// <summary>
+        /// 신호등 그린웨이브 해킹: 도시 노선에서 6초마다 2초간 차량이 2배속으로 질주한다.
+        /// </summary>
+        private void UpdateGreenWave()
+        {
+            if (_route.Phase != GamePhase.City || GameManager.Instance == null || !GameManager.Instance.HasTrafficHack)
+            {
+                return;
+            }
+
+            _greenWaveTimer -= Time.deltaTime;
+            if (_greenWaveTimer > 0f || _waitTimer > 0f) return;
+
+            _greenWaveTimer = 6f;
+            _boostTimer = Mathf.Max(_boostTimer, 2f);
+            _boostSpeedMult = Mathf.Max(_boostSpeedMult, 2f);
+            _boostRevMult = Mathf.Max(_boostRevMult, 1.15f);
+            _boostedOnLeg = true;
+        }
+
+        /// <summary>
+        /// 도심 지하 하이퍼루프: 30% 확률로 이 구간을 0.2초 만에 직통 배송한다.
+        /// </summary>
+        private void TryHyperloopJump()
+        {
+            if (_route == null || GameManager.Instance == null || !GameManager.Instance.HasUndergroundHyperloop) return;
+            if (_carriedParcels <= 0 || _hyperloopCooldown > 0f) return;
+            if (Random.value >= 0.30f) return;
+
+            _hyperloopCooldown = 6f;
+            _progressT = _forwardDir ? 0.995f : 0.005f;
+            VfxParticleManager.Instance?.PlayDeliveryBurst(
+                transform.position,
+                _config.boostedRouteLineColor,
+                _config.GetPhaseScale(_route.Phase) * 0.6f,
+                big: false);
+        }
+
         private void ArriveAtHub(MacroHubNode arrivedHub, MacroHubNode prevHub)
         {
             if (_carriedParcels <= 0)
@@ -304,6 +349,7 @@ namespace OneSecondDelivery.Courier
             bool skipWait = _route.Phase == GamePhase.National && GameManager.Instance.AutoConveyorLevel > 0;
             _waitTimer = skipWait ? 0f : 0.12f;
             PickupFromHub(arrivedHub);
+            TryHyperloopJump();
         }
 
         private void UpdatePoseImmediate()

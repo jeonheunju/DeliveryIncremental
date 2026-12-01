@@ -146,6 +146,8 @@ namespace OneSecondDelivery.Core
             if (HasRebirthPerk(RebirthPerkId.QuantumDuplicate)) mult *= 1.75d;
             if (HasRebirthPerk(RebirthPerkId.OrbitalClearance)) mult *= 2.0d;
             if (RebirthCount > 6) mult *= Math.Pow(1.35d, RebirthCount - 6);
+            // 6개 특허를 모두 해금한 뒤 쌓이는 특허 포인트는 영구 수익 +5%/pt 로 환산된다.
+            if (PatentPoints > 6) mult *= Math.Pow(1.05d, PatentPoints - 6);
             return mult;
         }
 

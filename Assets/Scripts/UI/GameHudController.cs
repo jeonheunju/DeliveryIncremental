@@ -459,12 +459,14 @@ namespace OneSecondDelivery.UI
 
             if (_hintText != null)
             {
+                string panHint = gm.MagneticBlackholeLevel > 0 ? "중클릭/휠: 시점" : "우클릭: 시점";
+                string blackholeHint = gm.MagneticBlackholeLevel > 0 ? " | 우클릭 홀드: 블랙홀 흡입" : string.Empty;
                 _hintText.text = viewing switch
                 {
-                    GamePhase.Neighborhood => "커서: 배달원 가속 오라 | 가게 상자 훑기: 강제 상차 | WASD/휠: 시점 | [TAB] 스킬 트리",
-                    GamePhase.City => "점선 원 허브 클릭: 건설 | 허브→허브 드래그: 노선 연결 | [1~4] 시점 전환 | [SPACE] 피버",
-                    GamePhase.National => "도시↔도시 드래그: 철도/고속도로 연결 | 병목 도시 스윕 | [TAB] 스킬 트리",
-                    _ => "바다·하늘을 마우스로 그어 제트기류 생성! | 궤도 로켓 해금 시 1초 배송 엔딩 달성!"
+                    GamePhase.Neighborhood => $"커서: 배달원 가속 오라 | 가게 상자 훑기: 강제 상차 | WASD/{panHint} | [TAB] 스킬 트리{blackholeHint}",
+                    GamePhase.City => $"점선 원 허브 클릭: 건설 | 허브→허브 드래그: 노선 연결 | {panHint} | [1~4] 시점 | [SPACE] 피버{blackholeHint}",
+                    GamePhase.National => $"도시↔도시 드래그: 철도/고속도로 연결 | 병목 도시 스윕 | {panHint} | [TAB] 스킬 트리{blackholeHint}",
+                    _ => $"바다·하늘을 마우스로 그어 제트기류 생성! | {panHint}{blackholeHint} | 궤도 로켓 해금 시 1초 배송 엔딩!"
                 };
             }
 
@@ -1340,7 +1342,9 @@ namespace OneSecondDelivery.UI
 
             _rebirthModalSummaryText.text =
                 $"누적 환생: <b>{gm.RebirthCount} / 6회</b>  (진엔딩 조건: 6회 이상 + 성층권 허가증)\n" +
-                $"현재 영구 배율: <b>x{gm.GetRebirthPermanentMultiplier():F2}</b>   |   활성 정책: <b>{gm.ActivePolicy}</b>\n" +
+                $"현재 영구 배율: <b>x{gm.GetRebirthPermanentMultiplier():F2}</b>  (특허 포인트 {gm.PatentPoints}" +
+                (gm.PatentPoints > 6 ? $", 초과분 +{(gm.PatentPoints - 6) * 5}%" : "") + $")\n" +
+                $"활성 정책: <b>{gm.ActivePolicy}</b>\n" +
                 $"이번 회차 누적 수익: ₩{NumberFormatter.FormatCompact(gm.TotalEarned)} / 목표 ₩{NumberFormatter.FormatCompact(req)}\n" +
                 $"{phaseLine}\n\n" +
                 $"<color=#FFB800>다음 환생 보상:</color> {nextInfo}";

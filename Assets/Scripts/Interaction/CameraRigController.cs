@@ -229,7 +229,10 @@ namespace OneSecondDelivery.Interaction
                 _targetFocusPoint += new Vector3(panAxis.x, 0f, panAxis.y) * (panSpeed * Time.unscaledDeltaTime);
             }
 
-            if (InputAdapter.GetMouseRightHeld())
+            // 우클릭은 '자석 블랙홀' 스킬과 겹치므로, 블랙홀 보유 시에는 중클릭/휠로만 패닝한다.
+            bool blackholeOwned = GameManager.Instance != null && GameManager.Instance.MagneticBlackholeLevel > 0;
+            bool dragPan = InputAdapter.GetMouseMiddleHeld() || (!blackholeOwned && InputAdapter.GetMouseRightHeld());
+            if (dragPan)
             {
                 Vector2 delta = InputAdapter.GetMouseDelta();
                 float dragSens = _currentDistance * 0.0014f;

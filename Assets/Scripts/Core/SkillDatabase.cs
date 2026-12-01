@@ -531,7 +531,7 @@ namespace OneSecondDelivery.Core
             Register(new SkillDefinition(
                 SkillId.TrafficHack,
                 "신호등 그린웨이브 해킹",
-                "교차로마다 연쇄 녹색 부스트 링이 생성되어 지나는 차량 속도와 단가를 순간 2배로 튕깁니다!",
+                "도시 노선에 그린웨이브가 6초마다 2초간 열려 차량이 2배속 질주하고, 전역 단가가 +15% 상승합니다.",
                 "[RULE BREAKER]",
                 SkillBranch.AutomationAndRules,
                 SkillIconKind.Bolt,
