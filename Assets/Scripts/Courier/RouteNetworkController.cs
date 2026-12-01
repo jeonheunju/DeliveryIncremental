@@ -320,7 +320,7 @@ namespace OneSecondDelivery.Courier
             for (int i = 0; i < net.Agents.Count; i++)
             {
                 MacroTransportAgent ag = net.Agents[i];
-                if (ag != null && ag.Tier == tier && ag.name.Contains($"_{route.HubA.HubId}_{route.HubB.HubId}"))
+                if (ag != null && ag.Tier == tier && ag.Route == route)
                 {
                     existing++;
                 }

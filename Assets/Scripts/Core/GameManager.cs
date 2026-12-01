@@ -298,6 +298,8 @@ namespace OneSecondDelivery.Core
                 _skillLevels[SkillId.UnlockBicycle] = 1;
             }
 
+            _airdropTimer = 8f;
+            _autoSaveTimer = 0f;
             Time.timeScale = 1f;
             OnMoneyChanged?.Invoke(Money);
             OnViewingPhaseChanged?.Invoke(ViewingPhase);

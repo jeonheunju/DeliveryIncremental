@@ -288,6 +288,8 @@ namespace OneSecondDelivery.Interaction
             FeverAndRushManager.Instance?.AddFeverCharge(feverCharge);
 
             HideOrder();
+            // 다음 VIP 주문은 정산 시점부터 다시 주기를 센다(등장 직후 즉시 재등장 방지)
+            _spawnCooldownTimer = _config.goldenSpawnInterval / (1f + GameManager.Instance.GoldenVipLevel * 0.45f);
         }
 
         private void AnimateIdleOrder()

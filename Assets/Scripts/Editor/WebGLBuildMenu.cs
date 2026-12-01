@@ -15,7 +15,10 @@ namespace OneSecondDelivery.Editor
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
             PlayerSettings.WebGL.decompressionFallback = true;
 
-            string buildDir = @"D:\DeliveryIncremental\docs";
+            // 프로젝트 실제 위치 기준으로 빌드 (다른 PC에서도 동작)
+            DirectoryInfo parent = Directory.GetParent(Application.dataPath);
+            string projectRoot = parent != null ? parent.FullName : Application.dataPath;
+            string buildDir = Path.Combine(projectRoot, "docs");
             if (Directory.Exists(buildDir))
             {
                 Directory.Delete(buildDir, true);

@@ -192,6 +192,8 @@ namespace OneSecondDelivery.Courier
 
         private float ComputeWorldSpeed()
         {
+            if (_config == null || _route == null || GameManager.Instance == null) return 0f;
+
             float scale = _config.GetPhaseScale(_route.Phase);
             float baseSpeed = _tier switch
             {
