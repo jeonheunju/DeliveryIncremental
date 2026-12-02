@@ -289,35 +289,196 @@ namespace OneSecondDelivery.Map
             var shopGo = new GameObject($"Shop_{shopName}");
             shopGo.transform.SetParent(_detailVisualsRoot.transform, false);
 
+            // 1. 하단 보도 베이스 블록 (상가 기초 바닥)
+            var baseSlab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            baseSlab.name = "ShopFoundation";
+            baseSlab.transform.SetParent(shopGo.transform, false);
+            baseSlab.transform.position = new Vector3(buildingCenter.x, 0.06f, buildingCenter.z - 0.12f);
+            baseSlab.transform.localScale = new Vector3(2.45f, 0.12f, 2.30f);
+            Destroy(baseSlab.GetComponent<Collider>());
+            baseSlab.GetComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateLitMaterial(new Color(0.32f, 0.34f, 0.38f), 0.18f, true, MaterialThemeGroup.Building0);
+
+            // 2. 상점 메인 건물 본체
             var bldg = GameObject.CreatePrimitive(PrimitiveType.Cube);
             bldg.name = "ShopBuilding";
             bldg.transform.SetParent(shopGo.transform, false);
-            bldg.transform.position = new Vector3(buildingCenter.x, 0.90f, buildingCenter.z);
-            bldg.transform.localScale = new Vector3(2.15f, 1.80f, 1.85f);
+            bldg.transform.position = new Vector3(buildingCenter.x, 0.92f, buildingCenter.z);
+            bldg.transform.localScale = new Vector3(2.15f, 1.76f, 1.85f);
             Destroy(bldg.GetComponent<Collider>());
-            bldg.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(config.buildingColors[0], 0.14f, true, MaterialThemeGroup.Building0);
+            bldg.GetComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateLitMaterial(config.buildingColors[shopIndex % config.buildingColors.Length], 0.14f, true, MaterialThemeGroup.Building0);
 
-            // 가게별 고유 컬러 어닝 + 2단 테두리
+            // 3. 전면 돌출 경사 어닝 (차양막) + 크림색 마감 트림
             var awning = GameObject.CreatePrimitive(PrimitiveType.Cube);
             awning.name = "ShopAwning";
             awning.transform.SetParent(shopGo.transform, false);
-            awning.transform.position = new Vector3(buildingCenter.x, 1.84f, buildingCenter.z);
-            awning.transform.localScale = new Vector3(2.28f, 0.22f, 2.02f);
+            awning.transform.position = new Vector3(buildingCenter.x, 1.74f, buildingCenter.z - 0.65f);
+            awning.transform.rotation = Quaternion.Euler(18f, 0f, 0f);
+            awning.transform.localScale = new Vector3(2.32f, 0.15f, 1.25f);
             Destroy(awning.GetComponent<Collider>());
             awning.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(awningColor, 0.22f, true);
 
-            // 따뜻한 발광 쇼윈도 + 입구 매트
-            var window = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            window.name = "ShopWindow";
-            window.transform.SetParent(shopGo.transform, false);
-            window.transform.position = new Vector3(buildingCenter.x, 0.56f, buildingCenter.z - 0.94f);
-            window.transform.localScale = new Vector3(1.42f, 0.52f, 0.06f);
-            Destroy(window.GetComponent<Collider>());
-            window.GetComponent<MeshRenderer>().sharedMaterial =
-                ProceduralVisuals.CreateLitMaterial(new Color(1f, 0.92f, 0.72f, 1f), 0.3f, true, MaterialThemeGroup.StreetLamp);
+            var awningTrim = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            awningTrim.name = "AwningTrim";
+            awningTrim.transform.SetParent(shopGo.transform, false);
+            awningTrim.transform.position = new Vector3(buildingCenter.x, 1.55f, buildingCenter.z - 1.24f);
+            awningTrim.transform.localScale = new Vector3(2.35f, 0.08f, 0.10f);
+            Destroy(awningTrim.GetComponent<Collider>());
+            awningTrim.GetComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateLitMaterial(new Color(0.96f, 0.95f, 0.90f), 0.20f, true);
+
+            // 4. 전면 유리 출입문 (우측) & 쇼윈도 (좌측)
+            var doorFrame = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            doorFrame.name = "DoorFrame";
+            doorFrame.transform.SetParent(shopGo.transform, false);
+            doorFrame.transform.position = new Vector3(buildingCenter.x + 0.52f, 0.64f, buildingCenter.z - 0.93f);
+            doorFrame.transform.localScale = new Vector3(0.68f, 1.24f, 0.06f);
+            Destroy(doorFrame.GetComponent<Collider>());
+            doorFrame.GetComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateLitMaterial(new Color(0.18f, 0.20f, 0.24f), 0.25f, true);
+
+            var doorGlass = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            doorGlass.name = "DoorGlass";
+            doorGlass.transform.SetParent(shopGo.transform, false);
+            doorGlass.transform.position = new Vector3(buildingCenter.x + 0.52f, 0.66f, buildingCenter.z - 0.95f);
+            doorGlass.transform.localScale = new Vector3(0.52f, 1.04f, 0.04f);
+            Destroy(doorGlass.GetComponent<Collider>());
+            doorGlass.GetComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateLitMaterial(new Color(1f, 0.94f, 0.80f, 0.85f), 0.35f, true, MaterialThemeGroup.StreetLamp);
+
+            var winFrame = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            winFrame.name = "ShowcaseFrame";
+            winFrame.transform.SetParent(shopGo.transform, false);
+            winFrame.transform.position = new Vector3(buildingCenter.x - 0.38f, 0.72f, buildingCenter.z - 0.93f);
+            winFrame.transform.localScale = new Vector3(1.06f, 0.88f, 0.06f);
+            Destroy(winFrame.GetComponent<Collider>());
+            winFrame.GetComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateLitMaterial(new Color(0.18f, 0.20f, 0.24f), 0.25f, true);
+
+            var winGlass = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            winGlass.name = "ShowcaseGlass";
+            winGlass.transform.SetParent(shopGo.transform, false);
+            winGlass.transform.position = new Vector3(buildingCenter.x - 0.38f, 0.72f, buildingCenter.z - 0.95f);
+            winGlass.transform.localScale = new Vector3(0.92f, 0.74f, 0.04f);
+            Destroy(winGlass.GetComponent<Collider>());
+            winGlass.GetComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateLitMaterial(new Color(1f, 0.92f, 0.72f, 1f), 0.35f, true, MaterialThemeGroup.StreetLamp);
+
+            // 5. 가게별 고유 옥상 간판 & 시그니처 소품
+            Transform mainSignTransform = null;
+            MeshRenderer mainSignRenderer = null;
+
+            if (shopIndex == 0) // 바삭치킨: 노랑/주황 네온 치킨박스 간판 + A형 입간판
+            {
+                var sign = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                sign.name = "ChickenSign";
+                sign.transform.SetParent(shopGo.transform, false);
+                sign.transform.position = new Vector3(buildingCenter.x, 2.15f, buildingCenter.z - 0.15f);
+                sign.transform.localScale = new Vector3(1.60f, 0.52f, 0.22f);
+                Destroy(sign.GetComponent<Collider>());
+                var signMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(1f, 0.78f, 0.18f), new Color(1f, 0.65f, 0.05f), 2.2f);
+                sign.GetComponent<MeshRenderer>().sharedMaterial = signMat;
+                mainSignTransform = sign.transform;
+                mainSignRenderer = sign.GetComponent<MeshRenderer>();
+
+                var aBoard = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                aBoard.name = "ChickenAFrameBoard";
+                aBoard.transform.SetParent(shopGo.transform, false);
+                aBoard.transform.position = new Vector3(buildingCenter.x - 1.05f, 0.28f, buildingCenter.z - 1.20f);
+                aBoard.transform.rotation = Quaternion.Euler(15f, 25f, 0f);
+                aBoard.transform.localScale = new Vector3(0.28f, 0.48f, 0.08f);
+                Destroy(aBoard.GetComponent<Collider>());
+                aBoard.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.95f, 0.80f, 0.20f), 0.2f, true);
+            }
+            else if (shopIndex == 1) // 화덕피자: 화덕 벽돌 굴뚝 + 원형 피자 심볼 간판
+            {
+                var chimney = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                chimney.name = "PizzaChimney";
+                chimney.transform.SetParent(shopGo.transform, false);
+                chimney.transform.position = new Vector3(buildingCenter.x - 0.65f, 2.22f, buildingCenter.z + 0.45f);
+                chimney.transform.localScale = new Vector3(0.38f, 0.85f, 0.38f);
+                Destroy(chimney.GetComponent<Collider>());
+                chimney.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.72f, 0.22f, 0.15f), 0.1f, true);
+
+                var sign = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                sign.name = "PizzaSign";
+                sign.transform.SetParent(shopGo.transform, false);
+                sign.transform.position = new Vector3(buildingCenter.x + 0.20f, 2.12f, buildingCenter.z - 0.15f);
+                sign.transform.localScale = new Vector3(1.35f, 0.50f, 0.22f);
+                Destroy(sign.GetComponent<Collider>());
+                var signMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(0.95f, 0.28f, 0.20f), new Color(1f, 0.20f, 0.15f), 2.2f);
+                sign.GetComponent<MeshRenderer>().sharedMaterial = signMat;
+                mainSignTransform = sign.transform;
+                mainSignRenderer = sign.GetComponent<MeshRenderer>();
+            }
+            else if (shopIndex == 2) // 달콤카페: 커피잔 모양 루프탑 심볼 + 테라스 벤치
+            {
+                var cup = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                cup.name = "CafeCupSign";
+                cup.transform.SetParent(shopGo.transform, false);
+                cup.transform.position = new Vector3(buildingCenter.x, 2.12f, buildingCenter.z - 0.15f);
+                cup.transform.localScale = new Vector3(0.55f, 0.26f, 0.55f);
+                Destroy(cup.GetComponent<Collider>());
+                var cupMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(0.25f, 0.88f, 0.75f), new Color(0.18f, 0.95f, 0.80f), 2.0f);
+                cup.GetComponent<MeshRenderer>().sharedMaterial = cupMat;
+                mainSignTransform = cup.transform;
+                mainSignRenderer = cup.GetComponent<MeshRenderer>();
+
+                var bench = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                bench.name = "CafeBench";
+                bench.transform.SetParent(shopGo.transform, false);
+                bench.transform.position = new Vector3(buildingCenter.x - 1.05f, 0.22f, buildingCenter.z - 1.15f);
+                bench.transform.localScale = new Vector3(0.35f, 0.32f, 0.75f);
+                Destroy(bench.GetComponent<Collider>());
+                bench.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.55f, 0.38f, 0.25f), 0.2f, true);
+            }
+            else // 번개마트: 와이드 볼드 간판 + 음료 자판기
+            {
+                var sign = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                sign.name = "MartSign";
+                sign.transform.SetParent(shopGo.transform, false);
+                sign.transform.position = new Vector3(buildingCenter.x, 2.14f, buildingCenter.z - 0.15f);
+                sign.transform.localScale = new Vector3(1.85f, 0.48f, 0.22f);
+                Destroy(sign.GetComponent<Collider>());
+                var signMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(0.20f, 0.55f, 0.98f), new Color(0.15f, 0.65f, 1f), 2.2f);
+                sign.GetComponent<MeshRenderer>().sharedMaterial = signMat;
+                mainSignTransform = sign.transform;
+                mainSignRenderer = sign.GetComponent<MeshRenderer>();
+
+                var vending = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                vending.name = "VendingMachine";
+                vending.transform.SetParent(shopGo.transform, false);
+                vending.transform.position = new Vector3(buildingCenter.x - 1.10f, 0.54f, buildingCenter.z - 0.65f);
+                vending.transform.localScale = new Vector3(0.48f, 0.98f, 0.42f);
+                Destroy(vending.GetComponent<Collider>());
+                vending.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.88f, 0.25f, 0.25f), 0.3f, true);
+            }
+
+            // 6. 도로 접속부: 배달 라이더 전용 픽업 베이 (노란색 주차 매트 + 가이드 콘)
+            var pickupBay = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pickupBay.name = "DeliveryPickupBay";
+            pickupBay.transform.SetParent(shopGo.transform, false);
+            pickupBay.transform.position = new Vector3(roadAnchor.x, 0.02f, roadAnchor.z);
+            pickupBay.transform.localScale = new Vector3(1.50f, 0.02f, 0.85f);
+            Destroy(pickupBay.GetComponent<Collider>());
+            pickupBay.GetComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateLitMaterial(new Color(1f, 0.82f, 0.15f), 0.12f, true, MaterialThemeGroup.RoadMarking);
+
+            var cone = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            cone.name = "PickupCone";
+            cone.transform.SetParent(shopGo.transform, false);
+            cone.transform.position = new Vector3(roadAnchor.x + 0.68f, 0.18f, roadAnchor.z);
+            cone.transform.localScale = new Vector3(0.12f, 0.18f, 0.12f);
+            Destroy(cone.GetComponent<Collider>());
+            cone.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(1f, 0.45f, 0.05f), 0.2f, true);
 
             var shop = shopGo.AddComponent<ShopNode>();
             shop.Initialize(shopIndex, shopName, buildingCenter, roadAnchor, stackOrigin, config, ParcelPool);
+            if (mainSignTransform != null && mainSignRenderer != null)
+            {
+                shop.SetSignboard(mainSignTransform, mainSignRenderer);
+            }
             _shops.Add(shop);
         }
 

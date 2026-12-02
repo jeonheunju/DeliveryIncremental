@@ -1,3 +1,4 @@
+using OneSecondDelivery.Feedback;
 using System;
 using System.Collections.Generic;
 using OneSecondDelivery.Core;
@@ -26,6 +27,23 @@ namespace OneSecondDelivery.Map
         private float _sweepAnimTimer;
 
         private Text _badgeCountText;
+
+        private Transform _signboardTransform;
+        private MeshRenderer _signboardRenderer;
+        private Vector3 _signboardBaseScale = Vector3.one;
+        private float _callBlinkTimer;
+
+        public void SetSignboard(Transform signTransform, MeshRenderer signRenderer)
+        {
+            _signboardTransform = signTransform;
+            _signboardRenderer = signRenderer;
+            if (signTransform != null) _signboardBaseScale = signTransform.localScale;
+        }
+
+        public void TriggerCallBlink()
+        {
+            _callBlinkTimer = 0.45f;
+        }
 
         public int QueuedCount { get; private set; }
         public bool HasWaitingParcels => QueuedCount > 0;
@@ -91,11 +109,27 @@ namespace OneSecondDelivery.Map
 
             UpdateWarningRing();
             UpdateSweepRing();
+
+            if (_callBlinkTimer > 0f)
+            {
+                _callBlinkTimer -= Time.deltaTime;
+                if (_signboardTransform != null)
+                {
+                    float pulse = 1f + Mathf.PingPong(Time.time * 22f, 0.25f);
+                    _signboardTransform.localScale = _signboardBaseScale * pulse;
+                }
+                if (_callBlinkTimer <= 0f && _signboardTransform != null)
+                {
+                    _signboardTransform.localScale = _signboardBaseScale;
+                }
+            }
         }
 
         public void EnqueueParcel(int count = 1)
         {
             if (_config == null || _boxPool == null) return;
+
+            bool hadNoWaitingParcel = QueuedCount <= 0;
 
             for (int i = 0; i < count; i++)
             {
@@ -117,6 +151,26 @@ namespace OneSecondDelivery.Map
             }
 
             RefreshBadgeCount();
+
+            // 신규 배달 콜 접수 알림 (사운드 + 플로팅 텍스트 + 간판 깜빡임)
+            // 대기 물량이 없던 가게에 콜이 들어온 순간에만 울린다(주기적 보충 스폰마다 울리면 화면·소리가 과포화된다).
+            if (hadNoWaitingParcel)
+            {
+                if (Feedback.ProceduralAudioManager.Instance != null)
+                {
+                    Feedback.ProceduralAudioManager.Instance.PlayBicycleBell();
+                }
+                if (Feedback.FloatingTextManager.Instance != null)
+                {
+                    Feedback.FloatingTextManager.Instance.ShowCustomText(
+                        VisualCenter + new Vector3(0f, 2.6f, 0f),
+                        $"★ [신규 콜!] {DisplayName}",
+                        new Color(1f, 0.90f, 0.22f, 1f),
+                        1.15f
+                    );
+                }
+                TriggerCallBlink();
+            }
         }
 
         public bool TryPopParcel(Transform receiver, Vector3 localOffset, Action onArrived)

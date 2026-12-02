@@ -48,6 +48,9 @@ namespace OneSecondDelivery.Courier
         private float _boostGraceTimer;
         private float _boostSpeedMult = 1f;
         private bool _wasEverBoostedOnTrip;
+        private float _deliveryTimer;
+        private float _deliveryTimeLimit;
+        private float _tripStartTime;
         private bool _isBicycle;
         private float _animPhase;
 
@@ -361,6 +364,28 @@ namespace OneSecondDelivery.Courier
             _targetDestination.AddReservation();
             _wasEverBoostedOnTrip = _boostGraceTimer > 0f;
             BuildPathTo(_targetDestination.RoadAnchorPosition);
+
+            // 거리 기반 칼배달 목표 제한시간 계산 (도보 기준 시간의 1.25배)
+            float pathDist = 0f;
+            for (int i = 0; i < _waypoints.Count - 1; i++)
+            {
+                pathDist += Vector3.Distance(_waypoints[i], _waypoints[i + 1]);
+            }
+            float baseSpd = Mathf.Max(0.5f, _config != null ? _config.walkSpeed : 2.5f);
+            _deliveryTimeLimit = Mathf.Max(6f, (pathDist / baseSpd) * 1.25f);
+            _deliveryTimer = _deliveryTimeLimit;
+            _tripStartTime = Time.time;
+
+            if (Feedback.FloatingTextManager.Instance != null)
+            {
+                Feedback.FloatingTextManager.Instance.ShowCustomText(
+                    transform.position + Vector3.up * 1.5f,
+                    $"배달 시작! ({Mathf.CeilToInt(_deliveryTimeLimit)}초 내 칼배달)",
+                    new Color(0.2f, 0.9f, 1f, 1f),
+                    1.05f
+                );
+            }
+
             _state = AgentState.MovingToDestination;
         }
 
@@ -371,6 +396,8 @@ namespace OneSecondDelivery.Courier
                 _state = AgentState.Idle;
                 return;
             }
+
+            _deliveryTimer -= Time.deltaTime;
 
             if (!MoveAlongPath()) return;
 
@@ -387,6 +414,60 @@ namespace OneSecondDelivery.Courier
 
             double baseReward = GameManager.Instance.GetPhaseBaseReward(GamePhase.Neighborhood);
             GameManager.Instance.RegisterDelivery(popupPos, deliveredCount, baseReward, boosted, isGolden: false, GamePhase.Neighborhood);
+
+            // 제한시간 내 배달 여부에 따른 칼배달 팁 보너스 (+50%) 및 평가
+            bool onTime = _deliveryTimer > 0f;
+            if (onTime)
+            {
+                double tipReward = System.Math.Max(1d, System.Math.Round(baseReward * 0.5d * deliveredCount));
+                GameManager.Instance.AddDirectMoney(tipReward);
+
+                if (Feedback.FloatingTextManager.Instance != null)
+                {
+                    Feedback.FloatingTextManager.Instance.ShowCustomText(
+                        popupPos + new Vector3(0f, 1.3f, 0f),
+                        $"칼배달 성공! (+팁 {NumberFormatter.FormatMoney(tipReward)}) ★★★★★",
+                        new Color(1f, 0.84f, 0.22f, 1f),
+                        1.25f
+                    );
+                }
+                if (Feedback.ProceduralAudioManager.Instance != null)
+                {
+                    Feedback.ProceduralAudioManager.Instance.PlayBicycleBell();
+                }
+            }
+            else
+            {
+                if (Feedback.FloatingTextManager.Instance != null)
+                {
+                    Feedback.FloatingTextManager.Instance.ShowCustomText(
+                        popupPos + new Vector3(0f, 1.3f, 0f),
+                        "시간 초과... (기본 요금만 정산)",
+                        new Color(0.82f, 0.82f, 0.85f, 1f),
+                        0.95f
+                    );
+                }
+            }
+
+            // 다음 연계 콜 즉시 탐색 & 자동 배차 (콜 흐름 연계)
+            ShopNode nextShop = _manager.FindBestShopFor(transform.position);
+            if (nextShop != null && nextShop.HasWaitingParcels)
+            {
+                _targetShop = nextShop;
+                BuildPathTo(nextShop.RoadAnchorPosition);
+                _state = AgentState.MovingToShop;
+
+                if (Feedback.FloatingTextManager.Instance != null)
+                {
+                    Feedback.FloatingTextManager.Instance.ShowCustomText(
+                        transform.position + Vector3.up * 1.8f,
+                        $"★ 연계 콜 배차: [{nextShop.DisplayName}]!",
+                        new Color(0.35f, 1f, 0.45f, 1f),
+                        1.2f
+                    );
+                }
+                return;
+            }
 
             _state = AgentState.Idle;
             _idleWaitTimer = 0.04f;
