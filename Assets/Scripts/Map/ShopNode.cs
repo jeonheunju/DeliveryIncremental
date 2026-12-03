@@ -338,9 +338,13 @@ namespace OneSecondDelivery.Map
                 new Color(1.00f, 0.62f, 0.12f, 1f), // 0: 바삭치킨 (골든 오렌지)
                 new Color(0.92f, 0.26f, 0.22f, 1f), // 1: 화덕피자 (이탈리안 레드)
                 new Color(0.16f, 0.80f, 0.72f, 1f), // 2: 달콤카페 (민트)
-                new Color(0.22f, 0.56f, 0.98f, 1f)  // 3: 번개마트 (일렉트릭 블루)
+                new Color(0.22f, 0.56f, 0.98f, 1f), // 3: 번개마트 (일렉트릭 블루)
+                new Color(0.95f, 0.34f, 0.36f, 1f), // 4: 킹스버거 (코랄 레드)
+                new Color(0.96f, 0.52f, 0.66f, 1f), // 5: 구름빵집 (로즈 핑크)
+                new Color(0.14f, 0.48f, 0.78f, 1f), // 6: 오션스시 (오션 블루)
+                new Color(0.68f, 0.38f, 0.88f, 1f)  // 7: 블룸꽃집 (라벤더 퍼플)
             };
-            string[] categoryTags = { "치킨", "피자", "카페", "마트" };
+            string[] categoryTags = { "치킨", "피자", "카페", "마트", "버거", "빵집", "초밥", "꽃집" };
             Color accent = accentPalette[Mathf.Abs(nodeId) % accentPalette.Length];
             string tag = categoryTags[Mathf.Abs(nodeId) % categoryTags.Length];
 
@@ -349,7 +353,7 @@ namespace OneSecondDelivery.Map
             // 이웃 상점 라벨과 겹치지 않도록 홀/짝으로 높이를 어긋나게 배치하고, 2x 해상도로 선명하게 렌더링
             float labelHeight = 3.55f + (nodeId % 2) * 0.95f;
             canvasGo.transform.position = buildingCenter + new Vector3(0f, labelHeight, 0f);
-            canvasGo.transform.rotation = Quaternion.Euler(56f, 0f, 0f);
+            canvasGo.transform.rotation = Quaternion.Euler(48f, 0f, 0f);
             canvasGo.transform.localScale = Vector3.one * 0.0105f;
 
             var canvas = canvasGo.AddComponent<Canvas>();

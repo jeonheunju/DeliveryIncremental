@@ -226,11 +226,17 @@ namespace OneSecondDelivery.Interaction
                 }
             }
 
-            // Phase 1(동네)에서는 카메라를 동네 전체가 한눈에 보이도록 고정하고, WASD/방향키는 라이더 이동 전용으로 사용한다.
+            // Phase 1(동네)에서는 넓은 오픈 타운을 누비는 WASD 라이더를 카메라가 부드럽게 추적한다.
             PlayerCourierController player = PlayerCourierController.Instance;
-            bool controlRiderInNeighborhood = phase == GamePhase.Neighborhood && player != null && player.IsActiveInNeighborhood;
+            bool followPlayer = phase == GamePhase.Neighborhood && player != null && player.IsActiveInNeighborhood;
 
-            if (!controlRiderInNeighborhood)
+            if (followPlayer)
+            {
+                Vector3 desiredFocus = player.PlayerPosition;
+                desiredFocus.y = 0f;
+                _targetFocusPoint = Vector3.Lerp(_targetFocusPoint, desiredFocus, Mathf.Clamp01(Time.unscaledDeltaTime * 8.5f));
+            }
+            else
             {
                 // Phase 2 이상 광역 뷰에서는 WASD / 화살표로 카메라 패닝
                 float panSpeed = _currentDistance * 0.85f;
@@ -243,7 +249,7 @@ namespace OneSecondDelivery.Interaction
 
             // 우클릭은 '자석 블랙홀' 스킬과 겹치므로, 블랙홀 보유 시에는 중클릭/휠로만 패닝한다.
             bool blackholeOwned = GameManager.Instance != null && GameManager.Instance.MagneticBlackholeLevel > 0;
-            bool dragPan = InputAdapter.GetMouseMiddleHeld() || (!blackholeOwned && InputAdapter.GetMouseRightHeld());
+            bool dragPan = !followPlayer && (InputAdapter.GetMouseMiddleHeld() || (!blackholeOwned && InputAdapter.GetMouseRightHeld()));
             if (dragPan)
             {
                 Vector2 delta = InputAdapter.GetMouseDelta();
@@ -251,7 +257,7 @@ namespace OneSecondDelivery.Interaction
                 _targetFocusPoint -= new Vector3(delta.x, 0f, delta.y) * dragSens;
             }
 
-            float maxPan = baseDist * 0.65f;
+            float maxPan = phase == GamePhase.Neighborhood ? 75f : baseDist * 0.65f;
             _targetFocusPoint.x = Mathf.Clamp(_targetFocusPoint.x, -maxPan, maxPan);
             _targetFocusPoint.z = Mathf.Clamp(_targetFocusPoint.z, -maxPan, maxPan);
             _targetFocusPoint.y = 0f;

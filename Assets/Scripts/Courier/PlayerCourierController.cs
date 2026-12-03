@@ -42,6 +42,7 @@ namespace OneSecondDelivery.Courier
         private TrailRenderer _dashTrail;
         private Transform _playerRing;
         private Transform _playerArrow;
+        private Transform _overheadBadge;
         private LineRenderer _guideLine;
         private float _stepDustTimer;
 
@@ -248,7 +249,7 @@ namespace OneSecondDelivery.Courier
                     1.15f);
             }
 
-            float baseSpeed = Mathf.Max(5.8f, GameManager.Instance.CurrentNeighborhoodMoveSpeed * 1.48f);
+            float baseSpeed = Mathf.Max(8.4f, GameManager.Instance.CurrentNeighborhoodMoveSpeed * 1.85f);
             float feverMult = (FeverAndRushManager.Instance != null && FeverAndRushManager.Instance.IsFeverActive)
                 ? _config.feverSpeedMultiplier
                 : 1f;
@@ -427,9 +428,9 @@ namespace OneSecondDelivery.Courier
         private void UpdateStreetCoins(float dt)
         {
             _coinSpawnTimer -= dt;
-            if (_coinSpawnTimer <= 0f && _streetCoins.Count < 3)
+            if (_coinSpawnTimer <= 0f && _streetCoins.Count < 7)
             {
-                _coinSpawnTimer = Random.Range(5.5f, 8.5f);
+                _coinSpawnTimer = Random.Range(3.2f, 5.2f);
                 SpawnStreetCoin();
             }
 
@@ -539,6 +540,12 @@ namespace OneSecondDelivery.Courier
             {
                 _playerArrow.localPosition = new Vector3(0f, 2.35f + Mathf.Sin(Time.time * 7f) * 0.22f, 0f);
                 _playerArrow.Rotate(0f, 120f * dt, 0f, Space.Self);
+            }
+
+            if (_overheadBadge != null)
+            {
+                // 라이더가 회전해도 머리 위 뱃지는 항상 카메라 정면을 수평으로 바라보도록 고정
+                _overheadBadge.rotation = Quaternion.Euler(48f, 0f, 0f);
             }
 
             if (_currentVelocity.sqrMagnitude > 6f)
@@ -690,8 +697,9 @@ namespace OneSecondDelivery.Courier
             var tagCanvasGo = new GameObject("PlayerOverheadBadge");
             tagCanvasGo.transform.SetParent(_riderRoot, false);
             tagCanvasGo.transform.localPosition = new Vector3(0f, 3.05f, 0f);
-            tagCanvasGo.transform.rotation = Quaternion.Euler(56f, 0f, 0f);
+            tagCanvasGo.transform.rotation = Quaternion.Euler(48f, 0f, 0f);
             tagCanvasGo.transform.localScale = Vector3.one * 0.0085f;
+            _overheadBadge = tagCanvasGo.transform;
             var canvas = tagCanvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 14;

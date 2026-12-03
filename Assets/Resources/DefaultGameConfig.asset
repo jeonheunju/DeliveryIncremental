@@ -12,19 +12,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 259a96e579120e74ebdea40a2018121e, type: 3}
   m_Name: DefaultGameConfig
   m_EditorClassIdentifier: Assembly-CSharp::OneSecondDelivery.Core.GameConfig
-  groundColor: {r: 0.89411765, g: 0.9137255, b: 0.9372549, a: 1}
-  roadColor: {r: 1, g: 1, b: 1, a: 1}
-  roadMarkingColor: {r: 0.8156863, g: 0.8509804, b: 0.8862745, a: 1}
-  parkColor: {r: 0.8352941, g: 0.93333334, b: 0.8235294, a: 1}
-  waterColor: {r: 0.65882355, g: 0.84705883, b: 0.9607843, a: 1}
-  shallowWaterColor: {r: 0.84705883, g: 0.93333334, b: 0.9882353, a: 1}
-  mountainColor: {r: 0.8117647, g: 0.84705883, b: 0.8901961, a: 1}
-  continentColor: {r: 0.96862745, g: 0.9764706, b: 0.9882353, a: 1}
+  groundColor: {r: 0.549, g: 0.753, b: 0.518, a: 1}
+  roadColor: {r: 0.212, g: 0.255, b: 0.322, a: 1}
+  roadMarkingColor: {r: 0.969, g: 0.788, b: 0.282, a: 1}
+  parkColor: {r: 0.388, g: 0.722, b: 0.424, a: 1}
+  waterColor: {r: 0.184, g: 0.612, b: 0.878, a: 1}
+  shallowWaterColor: {r: 0.435, g: 0.792, b: 0.953, a: 1}
+  mountainColor: {r: 0.494, g: 0.616, b: 0.569, a: 1}
+  continentColor: {r: 0.898, g: 0.855, b: 0.757, a: 1}
   buildingColors:
-  - {r: 0.9647059, g: 0.972549, b: 0.98039216, a: 1}
-  - {r: 0.9372549, g: 0.9490196, b: 0.9647059, a: 1}
-  - {r: 0.90588236, g: 0.9254902, b: 0.9490196, a: 1}
-  - {r: 0.8745098, g: 0.8980392, b: 0.9254902, a: 1}
+  - {r: 0.910, g: 0.553, b: 0.447, a: 1}
+  - {r: 0.451, g: 0.702, b: 0.902, a: 1}
+  - {r: 0.949, g: 0.788, b: 0.420, a: 1}
+  - {r: 0.471, g: 0.780, b: 0.647, a: 1}
+  - {r: 0.725, g: 0.580, b: 0.859, a: 1}
+  - {r: 0.941, g: 0.651, b: 0.471, a: 1}
   darkGroundColor: {r: 0.050980393, g: 0.07450981, b: 0.12941177, a: 1}
   darkRoadColor: {r: 0.101960786, g: 0.14117648, b: 0.21960784, a: 1}
   darkRoadMarkingColor: {r: 0.16862746, g: 0.23921569, b: 0.36862746, a: 1}
@@ -58,25 +60,29 @@ MonoBehaviour:
   warningRedColor: {r: 1, g: 0.3019608, b: 0.30980393, a: 1}
   charcoalColor: {r: 0.17254902, g: 0.19215687, b: 0.22745098, a: 1}
   mapSeed: 42
-  gridCols: 7
-  gridRows: 5
-  cellWidth: 8.5
-  cellDepth: 8
-  mainAvenueWidth: 2.8
-  alleyWidth: 1.45
-  minBuildingHeight: 0.65
-  maxBuildingHeight: 2.6
+  gridCols: 13
+  gridRows: 10
+  cellWidth: 10
+  cellDepth: 9.5
+  mainAvenueWidth: 3.2
+  alleyWidth: 1.85
+  minBuildingHeight: 1.1
+  maxBuildingHeight: 3.4
   shopNames:
   - "\uBC14\uC0AD\uCE58\uD0A8"
   - "\uD654\uB355\uD53C\uC790"
   - "\uB2EC\uCF64\uCE74\uD398"
   - "\uBC88\uAC1C\uB9C8\uD2B8"
-  cameraFov: 30
-  cameraTiltX: 60
+  - "\uD0B9\uC2A4\uBC84\uAC70"
+  - "\uAD6C\uB984\uBE75\uC9D1"
+  - "\uC624\uC158\uC2A4\uC2DC"
+  - "\uBE14\uB8F8\uAF43\uC9D1"
+  cameraFov: 36
+  cameraTiltX: 48
   cameraFarClip: 4500
   zoomStep: 0.14
   phaseDistances:
-  - 54
+  - 30
   - 138
   - 232
   - 365
