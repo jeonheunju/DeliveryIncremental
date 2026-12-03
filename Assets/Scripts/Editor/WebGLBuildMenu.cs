@@ -14,6 +14,7 @@ namespace OneSecondDelivery.Editor
 
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
             PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.template = "PROJECT:Delivery";
 
             // 프로젝트 실제 위치 기준으로 빌드 (다른 PC에서도 동작)
             DirectoryInfo parent = Directory.GetParent(Application.dataPath);
@@ -38,6 +39,8 @@ namespace OneSecondDelivery.Editor
             {
                 throw new System.Exception($"[WebGLBuild] Build failed: {report.summary.result}, errors={report.summary.totalErrors}");
             }
+
+            File.WriteAllText(Path.Combine(buildDir, ".nojekyll"), string.Empty);
 
             Debug.Log($"[WebGLBuild] Succeeded: {buildDir} ({report.summary.totalSize} bytes, {report.summary.totalTime.TotalSeconds:F1}s)");
         }

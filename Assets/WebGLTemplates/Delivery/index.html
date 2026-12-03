@@ -87,7 +87,11 @@
 
         // 중요(A1): Application.persistentDataPath(IndexedDB) 자동 동기화.
         // 이 옵션이 없으면 파일 저장이 메모리에만 남아 새로고침과 함께 사라진다.
-        autoSyncPersistentDataPath: true
+        autoSyncPersistentDataPath: true,
+
+        // 고화질 렌더링: 창 크기에 맞춘 WebGL 버퍼 + 최대 2x HiDPI 스케일링
+        matchWebGLToCanvasSize: true,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
       };
 
       var script = document.createElement("script");

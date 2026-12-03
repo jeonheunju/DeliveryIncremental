@@ -299,34 +299,74 @@ namespace OneSecondDelivery.Map
             baseSlab.GetComponent<MeshRenderer>().sharedMaterial =
                 ProceduralVisuals.CreateLitMaterial(new Color(0.32f, 0.34f, 0.38f), 0.18f, true, MaterialThemeGroup.Building0);
 
-            // 2. 상점 메인 건물 본체
+            // 2. 상점 메인 건물 본체 (가게별 시그니처 컬러 외벽 + 상단 컬러 지붕 테두리)
+            Color[] shopWallColors =
+            {
+                new Color(1.00f, 0.88f, 0.42f), // 0: 바삭치킨 - 골든 옐로우
+                new Color(1.00f, 0.93f, 0.84f), // 1: 화덕피자 - 따뜻한 크림
+                new Color(0.74f, 0.96f, 0.90f), // 2: 달콤카페 - 산뜻한 민트 크림
+                new Color(0.82f, 0.92f, 1.00f)  // 3: 번개마트 - 밝은 스카이 화이트
+            };
+            Color[] shopStripeColors =
+            {
+                new Color(0.96f, 0.30f, 0.14f), // 0: 바삭치킨 - 레드 오렌지
+                new Color(0.18f, 0.68f, 0.34f), // 1: 화덕피자 - 이탈리안 그린
+                new Color(0.36f, 0.24f, 0.18f), // 2: 달콤카페 - 에스프레소 브라운
+                new Color(1.00f, 0.86f, 0.14f)  // 3: 번개마트 - 일렉트릭 옐로우
+            };
+            Color wallCol = shopWallColors[shopIndex % shopWallColors.Length];
+            Color stripeCol = shopStripeColors[shopIndex % shopStripeColors.Length];
+
             var bldg = GameObject.CreatePrimitive(PrimitiveType.Cube);
             bldg.name = "ShopBuilding";
             bldg.transform.SetParent(shopGo.transform, false);
-            bldg.transform.position = new Vector3(buildingCenter.x, 0.92f, buildingCenter.z);
-            bldg.transform.localScale = new Vector3(2.15f, 1.76f, 1.85f);
+            bldg.transform.position = new Vector3(buildingCenter.x, 0.96f, buildingCenter.z);
+            bldg.transform.localScale = new Vector3(2.26f, 1.84f, 1.94f);
             Destroy(bldg.GetComponent<Collider>());
             bldg.GetComponent<MeshRenderer>().sharedMaterial =
-                ProceduralVisuals.CreateLitMaterial(config.buildingColors[shopIndex % config.buildingColors.Length], 0.14f, true, MaterialThemeGroup.Building0);
+                ProceduralVisuals.CreateLitMaterial(wallCol, 0.18f, true);
 
-            // 3. 전면 돌출 경사 어닝 (차양막) + 크림색 마감 트림
+            // 상점 지붕 컬러 띠 (멀리서도 건물 구분이 확실하도록)
+            var roofBand = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            roofBand.name = "ShopRoofBand";
+            roofBand.transform.SetParent(shopGo.transform, false);
+            roofBand.transform.position = new Vector3(buildingCenter.x, 1.92f, buildingCenter.z);
+            roofBand.transform.localScale = new Vector3(2.40f, 0.20f, 2.08f);
+            Destroy(roofBand.GetComponent<Collider>());
+            roofBand.GetComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateLitMaterial(awningColor, 0.24f, true);
+
+            // 3. 전면 돌출 경사 줄무늬 어닝 (차양막) + 컬러 마감 트림
             var awning = GameObject.CreatePrimitive(PrimitiveType.Cube);
             awning.name = "ShopAwning";
             awning.transform.SetParent(shopGo.transform, false);
-            awning.transform.position = new Vector3(buildingCenter.x, 1.74f, buildingCenter.z - 0.65f);
+            awning.transform.position = new Vector3(buildingCenter.x, 1.72f, buildingCenter.z - 0.68f);
             awning.transform.rotation = Quaternion.Euler(18f, 0f, 0f);
-            awning.transform.localScale = new Vector3(2.32f, 0.15f, 1.25f);
+            awning.transform.localScale = new Vector3(2.40f, 0.15f, 1.28f);
             Destroy(awning.GetComponent<Collider>());
             awning.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(awningColor, 0.22f, true);
+
+            // 어닝 줄무늬 3개
+            for (int st = -1; st <= 1; st++)
+            {
+                var stripe = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                stripe.name = $"AwningStripe_{st + 1}";
+                stripe.transform.SetParent(shopGo.transform, false);
+                stripe.transform.position = new Vector3(buildingCenter.x + st * 0.72f, 1.74f, buildingCenter.z - 0.68f);
+                stripe.transform.rotation = Quaternion.Euler(18f, 0f, 0f);
+                stripe.transform.localScale = new Vector3(0.32f, 0.16f, 1.29f);
+                Destroy(stripe.GetComponent<Collider>());
+                stripe.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(stripeCol, 0.22f, true);
+            }
 
             var awningTrim = GameObject.CreatePrimitive(PrimitiveType.Cube);
             awningTrim.name = "AwningTrim";
             awningTrim.transform.SetParent(shopGo.transform, false);
-            awningTrim.transform.position = new Vector3(buildingCenter.x, 1.55f, buildingCenter.z - 1.24f);
-            awningTrim.transform.localScale = new Vector3(2.35f, 0.08f, 0.10f);
+            awningTrim.transform.position = new Vector3(buildingCenter.x, 1.53f, buildingCenter.z - 1.28f);
+            awningTrim.transform.localScale = new Vector3(2.42f, 0.09f, 0.10f);
             Destroy(awningTrim.GetComponent<Collider>());
             awningTrim.GetComponent<MeshRenderer>().sharedMaterial =
-                ProceduralVisuals.CreateLitMaterial(new Color(0.96f, 0.95f, 0.90f), 0.20f, true);
+                ProceduralVisuals.CreateLitMaterial(new Color(0.99f, 0.98f, 0.95f), 0.20f, true);
 
             // 4. 전면 유리 출입문 (우측) & 쇼윈도 (좌측)
             var doorFrame = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -369,101 +409,156 @@ namespace OneSecondDelivery.Map
             Transform mainSignTransform = null;
             MeshRenderer mainSignRenderer = null;
 
-            if (shopIndex == 0) // 바삭치킨: 노랑/주황 네온 치킨박스 간판 + A형 입간판
+            if (shopIndex == 0) // 바삭치킨: 3D 대형 치킨 버킷 조형물 + 네온 간판 + A형 입간판
             {
-                var sign = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                sign.name = "ChickenSign";
-                sign.transform.SetParent(shopGo.transform, false);
-                sign.transform.position = new Vector3(buildingCenter.x, 2.15f, buildingCenter.z - 0.15f);
-                sign.transform.localScale = new Vector3(1.60f, 0.52f, 0.22f);
-                Destroy(sign.GetComponent<Collider>());
-                var signMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(1f, 0.78f, 0.18f), new Color(1f, 0.65f, 0.05f), 2.2f);
-                sign.GetComponent<MeshRenderer>().sharedMaterial = signMat;
-                mainSignTransform = sign.transform;
-                mainSignRenderer = sign.GetComponent<MeshRenderer>();
+                var bucket = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                bucket.name = "ChickenBucketSign";
+                bucket.transform.SetParent(shopGo.transform, false);
+                bucket.transform.position = new Vector3(buildingCenter.x, 2.38f, buildingCenter.z - 0.05f);
+                bucket.transform.localScale = new Vector3(0.86f, 0.42f, 0.86f);
+                Destroy(bucket.GetComponent<Collider>());
+                var signMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(1f, 0.72f, 0.12f), new Color(1f, 0.56f, 0.04f), 2.1f);
+                bucket.GetComponent<MeshRenderer>().sharedMaterial = signMat;
+                mainSignTransform = bucket.transform;
+                mainSignRenderer = bucket.GetComponent<MeshRenderer>();
+
+                // 버킷 위 바삭한 황금 치킨 조각 3개
+                Material crispyMat = ProceduralVisuals.CreateLitMaterial(new Color(0.92f, 0.50f, 0.10f), 0.28f, true);
+                for (int k = 0; k < 3; k++)
+                {
+                    float ang = k * 120f * Mathf.Deg2Rad;
+                    var drum = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    drum.name = $"ChickenPiece_{k}";
+                    drum.transform.SetParent(bucket.transform, false);
+                    drum.transform.localPosition = new Vector3(Mathf.Cos(ang) * 0.24f, 1.05f, Mathf.Sin(ang) * 0.24f);
+                    drum.transform.localScale = new Vector3(0.42f, 0.62f, 0.42f);
+                    Destroy(drum.GetComponent<Collider>());
+                    drum.GetComponent<MeshRenderer>().sharedMaterial = crispyMat;
+                }
 
                 var aBoard = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 aBoard.name = "ChickenAFrameBoard";
                 aBoard.transform.SetParent(shopGo.transform, false);
-                aBoard.transform.position = new Vector3(buildingCenter.x - 1.05f, 0.28f, buildingCenter.z - 1.20f);
+                aBoard.transform.position = new Vector3(buildingCenter.x - 1.15f, 0.30f, buildingCenter.z - 1.24f);
                 aBoard.transform.rotation = Quaternion.Euler(15f, 25f, 0f);
-                aBoard.transform.localScale = new Vector3(0.28f, 0.48f, 0.08f);
+                aBoard.transform.localScale = new Vector3(0.32f, 0.54f, 0.09f);
                 Destroy(aBoard.GetComponent<Collider>());
-                aBoard.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.95f, 0.80f, 0.20f), 0.2f, true);
+                aBoard.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(1f, 0.78f, 0.14f), 0.2f, true);
             }
-            else if (shopIndex == 1) // 화덕피자: 화덕 벽돌 굴뚝 + 원형 피자 심볼 간판
+            else if (shopIndex == 1) // 화덕피자: 벽돌 굴뚝 + 3D 원형 페퍼로니 피자 조형물
             {
                 var chimney = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 chimney.name = "PizzaChimney";
                 chimney.transform.SetParent(shopGo.transform, false);
-                chimney.transform.position = new Vector3(buildingCenter.x - 0.65f, 2.22f, buildingCenter.z + 0.45f);
-                chimney.transform.localScale = new Vector3(0.38f, 0.85f, 0.38f);
+                chimney.transform.position = new Vector3(buildingCenter.x - 0.78f, 2.38f, buildingCenter.z + 0.48f);
+                chimney.transform.localScale = new Vector3(0.44f, 0.96f, 0.44f);
                 Destroy(chimney.GetComponent<Collider>());
-                chimney.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.72f, 0.22f, 0.15f), 0.1f, true);
+                chimney.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.76f, 0.24f, 0.16f), 0.12f, true);
 
-                var sign = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                sign.name = "PizzaSign";
-                sign.transform.SetParent(shopGo.transform, false);
-                sign.transform.position = new Vector3(buildingCenter.x + 0.20f, 2.12f, buildingCenter.z - 0.15f);
-                sign.transform.localScale = new Vector3(1.35f, 0.50f, 0.22f);
-                Destroy(sign.GetComponent<Collider>());
-                var signMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(0.95f, 0.28f, 0.20f), new Color(1f, 0.20f, 0.15f), 2.2f);
-                sign.GetComponent<MeshRenderer>().sharedMaterial = signMat;
-                mainSignTransform = sign.transform;
-                mainSignRenderer = sign.GetComponent<MeshRenderer>();
+                var pizzaDisk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                pizzaDisk.name = "PizzaDiskSign";
+                pizzaDisk.transform.SetParent(shopGo.transform, false);
+                pizzaDisk.transform.position = new Vector3(buildingCenter.x + 0.18f, 2.42f, buildingCenter.z - 0.12f);
+                pizzaDisk.transform.rotation = Quaternion.Euler(58f, 0f, 0f);
+                pizzaDisk.transform.localScale = new Vector3(1.18f, 0.10f, 1.18f);
+                Destroy(pizzaDisk.GetComponent<Collider>());
+                var crustMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(1f, 0.78f, 0.28f), new Color(0.95f, 0.52f, 0.12f), 1.6f);
+                pizzaDisk.GetComponent<MeshRenderer>().sharedMaterial = crustMat;
+                mainSignTransform = pizzaDisk.transform;
+                mainSignRenderer = pizzaDisk.GetComponent<MeshRenderer>();
+
+                // 페퍼로니 토핑 4개
+                Material pepMat = ProceduralVisuals.CreateLitMaterial(new Color(0.86f, 0.14f, 0.12f), 0.25f, true);
+                Vector2[] pepOffsets = { new Vector2(0.24f, 0.22f), new Vector2(-0.24f, 0.20f), new Vector2(0.20f, -0.24f), new Vector2(-0.22f, -0.20f) };
+                for (int k = 0; k < pepOffsets.Length; k++)
+                {
+                    var pep = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    pep.name = $"Pepperoni_{k}";
+                    pep.transform.SetParent(pizzaDisk.transform, false);
+                    pep.transform.localPosition = new Vector3(pepOffsets[k].x, 0.75f, pepOffsets[k].y);
+                    pep.transform.localScale = new Vector3(0.22f, 0.55f, 0.22f);
+                    Destroy(pep.GetComponent<Collider>());
+                    pep.GetComponent<MeshRenderer>().sharedMaterial = pepMat;
+                }
             }
-            else if (shopIndex == 2) // 달콤카페: 커피잔 모양 루프탑 심볼 + 테라스 벤치
+            else if (shopIndex == 2) // 달콤카페: 3D 대형 테이크아웃 커피컵 + 컵홀더 + 파라솔 벤치
             {
                 var cup = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 cup.name = "CafeCupSign";
                 cup.transform.SetParent(shopGo.transform, false);
-                cup.transform.position = new Vector3(buildingCenter.x, 2.12f, buildingCenter.z - 0.15f);
-                cup.transform.localScale = new Vector3(0.55f, 0.26f, 0.55f);
+                cup.transform.position = new Vector3(buildingCenter.x, 2.40f, buildingCenter.z - 0.10f);
+                cup.transform.localScale = new Vector3(0.72f, 0.44f, 0.72f);
                 Destroy(cup.GetComponent<Collider>());
-                var cupMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(0.25f, 0.88f, 0.75f), new Color(0.18f, 0.95f, 0.80f), 2.0f);
+                var cupMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(0.20f, 0.90f, 0.78f), new Color(0.14f, 0.94f, 0.80f), 1.9f);
                 cup.GetComponent<MeshRenderer>().sharedMaterial = cupMat;
                 mainSignTransform = cup.transform;
                 mainSignRenderer = cup.GetComponent<MeshRenderer>();
 
+                // 컵 뚜껑 & 브라운 슬리브
+                var lid = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                lid.name = "CupLid";
+                lid.transform.SetParent(cup.transform, false);
+                lid.transform.localPosition = new Vector3(0f, 1.04f, 0f);
+                lid.transform.localScale = new Vector3(1.12f, 0.18f, 1.12f);
+                Destroy(lid.GetComponent<Collider>());
+                lid.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(Color.white, 0.3f, true);
+
+                var sleeve = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                sleeve.name = "CupSleeve";
+                sleeve.transform.SetParent(cup.transform, false);
+                sleeve.transform.localPosition = Vector3.zero;
+                sleeve.transform.localScale = new Vector3(1.06f, 0.42f, 1.06f);
+                Destroy(sleeve.GetComponent<Collider>());
+                sleeve.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.45f, 0.28f, 0.18f), 0.2f, true);
+
                 var bench = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 bench.name = "CafeBench";
                 bench.transform.SetParent(shopGo.transform, false);
-                bench.transform.position = new Vector3(buildingCenter.x - 1.05f, 0.22f, buildingCenter.z - 1.15f);
-                bench.transform.localScale = new Vector3(0.35f, 0.32f, 0.75f);
+                bench.transform.position = new Vector3(buildingCenter.x - 1.12f, 0.22f, buildingCenter.z - 1.18f);
+                bench.transform.localScale = new Vector3(0.38f, 0.34f, 0.80f);
                 Destroy(bench.GetComponent<Collider>());
-                bench.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.55f, 0.38f, 0.25f), 0.2f, true);
+                bench.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.55f, 0.36f, 0.22f), 0.2f, true);
             }
-            else // 번개마트: 와이드 볼드 간판 + 음료 자판기
+            else // 번개마트: 3D 와이드 블루+옐로우 번개 간판 + 자판기
             {
                 var sign = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 sign.name = "MartSign";
                 sign.transform.SetParent(shopGo.transform, false);
-                sign.transform.position = new Vector3(buildingCenter.x, 2.14f, buildingCenter.z - 0.15f);
-                sign.transform.localScale = new Vector3(1.85f, 0.48f, 0.22f);
+                sign.transform.position = new Vector3(buildingCenter.x, 2.34f, buildingCenter.z - 0.12f);
+                sign.transform.localScale = new Vector3(1.96f, 0.56f, 0.28f);
                 Destroy(sign.GetComponent<Collider>());
-                var signMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(0.20f, 0.55f, 0.98f), new Color(0.15f, 0.65f, 1f), 2.2f);
+                var signMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(0.18f, 0.56f, 1f), new Color(0.14f, 0.66f, 1f), 2.1f);
                 sign.GetComponent<MeshRenderer>().sharedMaterial = signMat;
                 mainSignTransform = sign.transform;
                 mainSignRenderer = sign.GetComponent<MeshRenderer>();
 
+                // 번개 심볼 (다이아몬드 노랑 장식)
+                var bolt = new GameObject("MartBoltIcon");
+                bolt.transform.SetParent(sign.transform, false);
+                bolt.transform.localPosition = new Vector3(0f, 0.78f, 0f);
+                bolt.transform.localScale = new Vector3(0.32f, 0.92f, 1.35f);
+                bolt.AddComponent<MeshFilter>().sharedMesh = ProceduralVisuals.GetBeveledDiamondMesh();
+                bolt.AddComponent<MeshRenderer>().sharedMaterial =
+                    ProceduralVisuals.CreateEmissiveMaterial(new Color(1f, 0.90f, 0.14f), new Color(1f, 0.85f, 0.08f), 2.5f);
+
                 var vending = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 vending.name = "VendingMachine";
                 vending.transform.SetParent(shopGo.transform, false);
-                vending.transform.position = new Vector3(buildingCenter.x - 1.10f, 0.54f, buildingCenter.z - 0.65f);
+                vending.transform.position = new Vector3(buildingCenter.x - 1.14f, 0.54f, buildingCenter.z - 0.65f);
                 vending.transform.localScale = new Vector3(0.48f, 0.98f, 0.42f);
                 Destroy(vending.GetComponent<Collider>());
-                vending.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.88f, 0.25f, 0.25f), 0.3f, true);
+                vending.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(new Color(0.92f, 0.24f, 0.28f), 0.3f, true);
             }
 
-            // 6. 도로 접속부: 배달 라이더 전용 픽업 베이 (노란색 주차 매트 + 가이드 콘)
+            // 6. 도로 접속부: 배달 라이더 전용 컬러 픽업 베이 (가게 시그니처 컬러 매트 + 가이드 콘)
             var pickupBay = GameObject.CreatePrimitive(PrimitiveType.Cube);
             pickupBay.name = "DeliveryPickupBay";
             pickupBay.transform.SetParent(shopGo.transform, false);
-            pickupBay.transform.position = new Vector3(roadAnchor.x, 0.02f, roadAnchor.z);
-            pickupBay.transform.localScale = new Vector3(1.50f, 0.02f, 0.85f);
+            pickupBay.transform.position = new Vector3(roadAnchor.x, 0.025f, roadAnchor.z);
+            pickupBay.transform.localScale = new Vector3(1.75f, 0.025f, 0.95f);
             Destroy(pickupBay.GetComponent<Collider>());
             pickupBay.GetComponent<MeshRenderer>().sharedMaterial =
-                ProceduralVisuals.CreateLitMaterial(new Color(1f, 0.82f, 0.15f), 0.12f, true, MaterialThemeGroup.RoadMarking);
+                ProceduralVisuals.CreateLitMaterial(awningColor, 0.18f, true);
 
             var cone = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             cone.name = "PickupCone";
@@ -556,17 +651,18 @@ namespace OneSecondDelivery.Map
                                 wing.GetComponent<MeshRenderer>().sharedMaterial = bMat;
                             }
 
-                            // 2단 옥상 펜트하우스 또는 설비 (48%)
-                            if (rng.NextDouble() < 0.48)
+                            // 2단 옥상 펜트하우스 또는 컬러 지붕 캡 (68%)
+                            if (rng.NextDouble() < 0.68)
                             {
-                                float topH = h * 0.26f;
+                                float topH = h * 0.22f;
                                 var topBox = GameObject.CreatePrimitive(PrimitiveType.Cube);
                                 topBox.name = "Penthouse";
                                 topBox.transform.SetParent(buildingsRoot, false);
                                 topBox.transform.position = new Vector3(cx, h + topH * 0.5f, cz);
-                                topBox.transform.localScale = new Vector3(w * 0.62f, topH, d * 0.62f);
+                                topBox.transform.localScale = new Vector3(w * 0.78f, topH, d * 0.78f);
                                 Destroy(topBox.GetComponent<Collider>());
-                                topBox.GetComponent<MeshRenderer>().sharedMaterial = bMat;
+                                Color roofTint = Color.Lerp(config.buildingColors[colorIdx], new Color(0.98f, 0.96f, 0.92f), 0.28f);
+                                topBox.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(roofTint, 0.12f, true, grp);
                             }
 
                             // 은은한 창문 띠 (다크모드 시 점등)

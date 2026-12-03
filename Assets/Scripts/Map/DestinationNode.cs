@@ -18,6 +18,10 @@ namespace OneSecondDelivery.Map
         private MeshRenderer _pulseRingRenderer;
         private float _pulseTimer;
 
+        private Transform _playerBeaconRoot;
+        private Transform _playerBeaconArrow;
+        private bool _isPlayerTarget;
+
         public void Initialize(int nodeId, string label, Vector3 markerPos, Vector3 roadAnchor, GameConfig config)
         {
             NodeId = nodeId;
@@ -28,6 +32,25 @@ namespace OneSecondDelivery.Map
 
             CreateYellowMarker(markerPos);
             CreatePulseRing(markerPos);
+            CreatePlayerBeacon(markerPos);
+        }
+
+        public void SetPlayerTarget(bool active)
+        {
+            _isPlayerTarget = active;
+            if (_playerBeaconRoot != null)
+            {
+                _playerBeaconRoot.gameObject.SetActive(active);
+            }
+            if (active && _markerRoot != null && !_markerRoot.gameObject.activeSelf)
+            {
+                _markerRoot.gameObject.SetActive(true);
+                _markerAnimProgress = 0f;
+            }
+            else if (!active && _reservationCount == 0 && _markerRoot != null)
+            {
+                _markerRoot.gameObject.SetActive(false);
+            }
         }
 
         public void AddReservation()
@@ -43,7 +66,7 @@ namespace OneSecondDelivery.Map
         public void RemoveReservation()
         {
             _reservationCount = Mathf.Max(0, _reservationCount - 1);
-            if (_reservationCount == 0 && _markerRoot != null)
+            if (_reservationCount == 0 && !_isPlayerTarget && _markerRoot != null)
             {
                 _markerRoot.gameObject.SetActive(false);
             }
@@ -75,6 +98,13 @@ namespace OneSecondDelivery.Map
                     float idle = 1f + Mathf.Sin(Time.time * 4f + NodeId) * 0.06f;
                     _markerRoot.localScale = Vector3.one * idle;
                 }
+            }
+
+            if (_isPlayerTarget && _playerBeaconArrow != null)
+            {
+                float bob = Mathf.Sin(Time.time * 6.5f) * 0.35f;
+                _playerBeaconArrow.localPosition = new Vector3(0f, 2.75f + bob, 0f);
+                _playerBeaconArrow.Rotate(0f, 110f * Time.deltaTime, 0f, Space.Self);
             }
 
             if (_pulseTimer > 0f && _pulseRing != null && _pulseRingRenderer != null)
@@ -138,6 +168,35 @@ namespace OneSecondDelivery.Map
             _pulseRingRenderer.material = new Material(ProceduralVisuals.CreateSpriteMaterial(_config.mintPrimaryColor, ringTex));
             _pulseRing = ringGo.transform;
             ringGo.SetActive(false);
+        }
+
+        private void CreatePlayerBeacon(Vector3 markerPos)
+        {
+            var root = new GameObject("PlayerTargetBeacon");
+            root.transform.SetParent(transform, false);
+            root.transform.position = new Vector3(markerPos.x, 0f, markerPos.z);
+            _playerBeaconRoot = root.transform;
+
+            var beam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            beam.name = "BeaconBeam";
+            beam.transform.SetParent(root.transform, false);
+            beam.transform.localPosition = new Vector3(0f, 1.35f, 0f);
+            beam.transform.localScale = new Vector3(0.42f, 1.35f, 0.42f);
+            Destroy(beam.GetComponent<Collider>());
+            beam.GetComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateEmissiveMaterial(new Color(0.20f, 1f, 0.84f, 0.85f), new Color(0.18f, 0.96f, 0.82f), 2.1f);
+
+            var arrow = new GameObject("BeaconDiamond");
+            arrow.transform.SetParent(root.transform, false);
+            arrow.transform.localPosition = new Vector3(0f, 2.75f, 0f);
+            arrow.transform.localScale = new Vector3(0.85f, 1.05f, 0.85f);
+            var mf = arrow.AddComponent<MeshFilter>();
+            mf.sharedMesh = ProceduralVisuals.GetBeveledDiamondMesh();
+            var mr = arrow.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = ProceduralVisuals.CreateEmissiveMaterial(new Color(1f, 0.86f, 0.20f), new Color(1f, 0.78f, 0.12f), 2.4f);
+            _playerBeaconArrow = arrow.transform;
+
+            root.SetActive(false);
         }
     }
 }

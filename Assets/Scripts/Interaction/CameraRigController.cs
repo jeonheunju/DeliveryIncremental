@@ -1,5 +1,6 @@
 using System;
 using OneSecondDelivery.Core;
+using OneSecondDelivery.Courier;
 using OneSecondDelivery.Feedback;
 using OneSecondDelivery.Map;
 using OneSecondDelivery.Visuals;
@@ -225,12 +226,25 @@ namespace OneSecondDelivery.Interaction
                 }
             }
 
-            // WASD / 화살표 / 우클릭 드래그 패닝
-            float panSpeed = _currentDistance * 0.85f;
-            Vector2 panAxis = InputAdapter.GetPanAxis();
-            if (panAxis.sqrMagnitude > 0.001f)
+            // Phase 1(동네)에서는 WASD/방향키로 플레이어 라이더를 직접 조종하고 카메라가 부드럽게 추적한다.
+            PlayerCourierController player = PlayerCourierController.Instance;
+            bool followPlayer = phase == GamePhase.Neighborhood && player != null && player.IsActiveInNeighborhood;
+
+            if (followPlayer)
             {
-                _targetFocusPoint += new Vector3(panAxis.x, 0f, panAxis.y) * (panSpeed * Time.unscaledDeltaTime);
+                Vector3 desiredFocus = player.PlayerPosition;
+                desiredFocus.y = 0f;
+                _targetFocusPoint = Vector3.Lerp(_targetFocusPoint, desiredFocus, Mathf.Clamp01(Time.unscaledDeltaTime * 7.5f));
+            }
+            else
+            {
+                // Phase 2 이상 광역 뷰에서는 WASD / 화살표로 카메라 패닝
+                float panSpeed = _currentDistance * 0.85f;
+                Vector2 panAxis = InputAdapter.GetPanAxis();
+                if (panAxis.sqrMagnitude > 0.001f)
+                {
+                    _targetFocusPoint += new Vector3(panAxis.x, 0f, panAxis.y) * (panSpeed * Time.unscaledDeltaTime);
+                }
             }
 
             // 우클릭은 '자석 블랙홀' 스킬과 겹치므로, 블랙홀 보유 시에는 중클릭/휠로만 패닝한다.

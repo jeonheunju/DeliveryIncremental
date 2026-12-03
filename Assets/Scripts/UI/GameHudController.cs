@@ -501,7 +501,7 @@ namespace OneSecondDelivery.UI
                 string blackholeHint = gm.MagneticBlackholeLevel > 0 ? " | 우클릭 홀드: 블랙홀 흡입" : string.Empty;
                 _hintText.text = viewing switch
                 {
-                    GamePhase.Neighborhood => $"커서 오라 가속 · 상자 훑기 · 좌클릭 홀드: 집어 던지기 · {panHint} · [TAB] 스킬 · [M] 메타{blackholeHint}",
+                    GamePhase.Neighborhood => $"WASD/방향키: 직접 배달 이동 · [Shift] 터보 대시 · 황금 코인 획득 · [Space] 피버 · [TAB] 스킬 · {panHint}{blackholeHint}",
                     GamePhase.City => $"허브 클릭: 건설 · 허브→허브 드래그: 노선 · [1~6] 시점 · [SPACE] 피버 · [G] 환생",
                     GamePhase.Metro => $"수도권 허브를 전철·도로로 이어 물량 확보 · 허브 클릭: 거점 특화 · {panHint}",
                     GamePhase.National => $"도시↔도시 드래그: 철도·고속도로 · {panHint} · [TAB] 스킬 · [M] 메타{blackholeHint}",

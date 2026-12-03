@@ -333,67 +333,117 @@ namespace OneSecondDelivery.Map
 
         private void CreateFloatingLabel(Vector3 buildingCenter, string shopName, int nodeId)
         {
+            Color[] accentPalette =
+            {
+                new Color(1.00f, 0.62f, 0.12f, 1f), // 0: 바삭치킨 (골든 오렌지)
+                new Color(0.92f, 0.26f, 0.22f, 1f), // 1: 화덕피자 (이탈리안 레드)
+                new Color(0.16f, 0.80f, 0.72f, 1f), // 2: 달콤카페 (민트)
+                new Color(0.22f, 0.56f, 0.98f, 1f)  // 3: 번개마트 (일렉트릭 블루)
+            };
+            string[] categoryTags = { "치킨", "피자", "카페", "마트" };
+            Color accent = accentPalette[Mathf.Abs(nodeId) % accentPalette.Length];
+            string tag = categoryTags[Mathf.Abs(nodeId) % categoryTags.Length];
+
             var canvasGo = new GameObject($"ShopLabel_{shopName}");
             canvasGo.transform.SetParent(transform, false);
-            // 이웃 상점 라벨과 겹치지 않도록 홀/짝으로 높이를 어긋나게 배치하고, 라벨 자체를 줄인다(C3)
-            float labelHeight = 3.35f + (nodeId % 2) * 1.15f;
+            // 이웃 상점 라벨과 겹치지 않도록 홀/짝으로 높이를 어긋나게 배치하고, 2x 해상도로 선명하게 렌더링
+            float labelHeight = 3.55f + (nodeId % 2) * 0.95f;
             canvasGo.transform.position = buildingCenter + new Vector3(0f, labelHeight, 0f);
             canvasGo.transform.rotation = Quaternion.Euler(56f, 0f, 0f);
-            canvasGo.transform.localScale = Vector3.one * 0.019f;
+            canvasGo.transform.localScale = Vector3.one * 0.0105f;
 
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 10;
-            canvas.GetComponent<RectTransform>().sizeDelta = new Vector2(156f, 64f);
+            canvas.GetComponent<RectTransform>().sizeDelta = new Vector2(360f, 148f);
 
             Sprite rounded = ProceduralVisuals.CreateRoundedSprite(96, 64, 24);
 
             var tailGo = new GameObject("Tail");
             tailGo.transform.SetParent(canvasGo.transform, false);
             var tailImage = tailGo.AddComponent<Image>();
-            tailImage.color = _config.shopTagBgColor;
+            tailImage.color = accent;
             var tailRect = tailGo.GetComponent<RectTransform>();
-            tailRect.sizeDelta = new Vector2(20f, 20f);
-            tailRect.anchoredPosition = new Vector2(0f, -26f);
+            tailRect.sizeDelta = new Vector2(36f, 36f);
+            tailRect.anchoredPosition = new Vector2(0f, -54f);
             tailRect.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
+            var borderGo = new GameObject("PillBorder");
+            borderGo.transform.SetParent(canvasGo.transform, false);
+            var borderImg = borderGo.AddComponent<Image>();
+            borderImg.sprite = rounded;
+            borderImg.type = Image.Type.Sliced;
+            borderImg.color = accent;
+            var borderRect = borderGo.GetComponent<RectTransform>();
+            borderRect.sizeDelta = new Vector2(348f, 128f);
+            borderRect.anchoredPosition = new Vector2(0f, 8f);
+
             var pillGo = new GameObject("Pill");
-            pillGo.transform.SetParent(canvasGo.transform, false);
+            pillGo.transform.SetParent(borderGo.transform, false);
             var pillImage = pillGo.AddComponent<Image>();
             pillImage.sprite = rounded;
             pillImage.type = Image.Type.Sliced;
-            pillImage.color = _config.shopTagBgColor;
+            pillImage.color = new Color(0.10f, 0.13f, 0.20f, 0.95f);
             var pillRect = pillGo.GetComponent<RectTransform>();
-            pillRect.sizeDelta = new Vector2(150f, 54f);
-            pillRect.anchoredPosition = new Vector2(0f, 4f);
+            pillRect.anchorMin = Vector2.zero;
+            pillRect.anchorMax = Vector2.one;
+            pillRect.offsetMin = new Vector2(6f, 6f);
+            pillRect.offsetMax = new Vector2(-6f, -6f);
+
+            var badgeGo = new GameObject("CategoryBadge");
+            badgeGo.transform.SetParent(pillGo.transform, false);
+            var badgeImg = badgeGo.AddComponent<Image>();
+            badgeImg.sprite = rounded;
+            badgeImg.type = Image.Type.Sliced;
+            badgeImg.color = accent;
+            var badgeRect = badgeGo.GetComponent<RectTransform>();
+            badgeRect.anchorMin = new Vector2(0.04f, 0.50f);
+            badgeRect.anchorMax = new Vector2(0.32f, 0.90f);
+            badgeRect.offsetMin = Vector2.zero;
+            badgeRect.offsetMax = Vector2.zero;
+
+            var badgeTxtGo = new GameObject("BadgeText");
+            badgeTxtGo.transform.SetParent(badgeGo.transform, false);
+            var badgeTxt = badgeTxtGo.AddComponent<Text>();
+            badgeTxt.font = ProceduralVisuals.GetUIFont(32);
+            badgeTxt.fontSize = 32;
+            badgeTxt.fontStyle = FontStyle.Bold;
+            badgeTxt.alignment = TextAnchor.MiddleCenter;
+            badgeTxt.color = Color.white;
+            badgeTxt.text = tag;
+            var badgeTxtRect = badgeTxtGo.GetComponent<RectTransform>();
+            badgeTxtRect.anchorMin = Vector2.zero;
+            badgeTxtRect.anchorMax = Vector2.one;
+            badgeTxtRect.offsetMin = Vector2.zero;
+            badgeTxtRect.offsetMax = Vector2.zero;
 
             var nameGo = new GameObject("ShopName");
             nameGo.transform.SetParent(pillGo.transform, false);
             var nameText = nameGo.AddComponent<Text>();
-            nameText.font = ProceduralVisuals.GetUIFont(21);
-            nameText.fontSize = 21;
+            nameText.font = ProceduralVisuals.GetUIFont(40);
+            nameText.fontSize = 40;
             nameText.fontStyle = FontStyle.Bold;
-            nameText.alignment = TextAnchor.MiddleCenter;
+            nameText.alignment = TextAnchor.MiddleLeft;
             nameText.color = Color.white;
             nameText.text = shopName;
             nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
             var nameRect = nameGo.GetComponent<RectTransform>();
-            nameRect.anchorMin = new Vector2(0f, 0.36f);
-            nameRect.anchorMax = new Vector2(1f, 0.96f);
+            nameRect.anchorMin = new Vector2(0.36f, 0.46f);
+            nameRect.anchorMax = new Vector2(0.97f, 0.95f);
             nameRect.offsetMin = Vector2.zero;
             nameRect.offsetMax = Vector2.zero;
 
             var countGo = new GameObject("QueueCount");
             countGo.transform.SetParent(pillGo.transform, false);
             _badgeCountText = countGo.AddComponent<Text>();
-            _badgeCountText.font = ProceduralVisuals.GetUIFont(16);
-            _badgeCountText.fontSize = 16;
+            _badgeCountText.font = ProceduralVisuals.GetUIFont(32);
+            _badgeCountText.fontSize = 32;
             _badgeCountText.fontStyle = FontStyle.Bold;
             _badgeCountText.alignment = TextAnchor.MiddleCenter;
             _badgeCountText.color = _config.mintPrimaryColor;
             var countRect = countGo.GetComponent<RectTransform>();
-            countRect.anchorMin = new Vector2(0f, 0.04f);
-            countRect.anchorMax = new Vector2(1f, 0.44f);
+            countRect.anchorMin = new Vector2(0.04f, 0.04f);
+            countRect.anchorMax = new Vector2(0.96f, 0.44f);
             countRect.offsetMin = Vector2.zero;
             countRect.offsetMax = Vector2.zero;
         }
