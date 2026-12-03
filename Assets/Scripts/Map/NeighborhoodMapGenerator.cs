@@ -752,6 +752,62 @@ namespace OneSecondDelivery.Map
                         Destroy(tree.GetComponent<Collider>());
                         tree.GetComponent<MeshRenderer>().sharedMaterial = treeMat;
                     }
+                    else
+                    {
+                        // 리얼 도심 가로등 (은색 기둥 + 따뜻한 발광 램프)
+                        Vector3 lampPos = new Vector3(blockRect.xMax - 0.30f, 0f, blockRect.yMin + 0.30f);
+                        var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        pole.name = "StreetLampPole";
+                        pole.transform.SetParent(buildingsRoot, false);
+                        pole.transform.position = lampPos + new Vector3(0f, 0.95f, 0f);
+                        pole.transform.localScale = new Vector3(0.08f, 0.95f, 0.08f);
+                        Destroy(pole.GetComponent<Collider>());
+                        pole.GetComponent<MeshRenderer>().sharedMaterial = hvacMat;
+
+                        var bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        bulb.name = "StreetLampBulb";
+                        bulb.transform.SetParent(buildingsRoot, false);
+                        bulb.transform.position = lampPos + new Vector3(0f, 1.92f, 0f);
+                        bulb.transform.localScale = Vector3.one * 0.22f;
+                        Destroy(bulb.GetComponent<Collider>());
+                        bulb.GetComponent<MeshRenderer>().sharedMaterial =
+                            ProceduralVisuals.CreateEmissiveMaterial(new Color(1f, 0.94f, 0.76f), new Color(1f, 0.88f, 0.56f), 1.8f);
+                    }
+
+                    // 메인 도로 교차로 신호등 (적/황/녹 3색)
+                    if (c == mainCol || r == mainRow)
+                    {
+                        Vector3 sigPos = new Vector3(blockRect.xMin + 0.25f, 0f, blockRect.yMax - 0.25f);
+                        var sPole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        sPole.name = "TrafficLightPole";
+                        sPole.transform.SetParent(buildingsRoot, false);
+                        sPole.transform.position = sigPos + new Vector3(0f, 1.15f, 0f);
+                        sPole.transform.localScale = new Vector3(0.10f, 1.15f, 0.10f);
+                        Destroy(sPole.GetComponent<Collider>());
+                        sPole.GetComponent<MeshRenderer>().sharedMaterial = hvacMat;
+
+                        var housing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        housing.name = "TrafficLightBox";
+                        housing.transform.SetParent(buildingsRoot, false);
+                        housing.transform.position = sigPos + new Vector3(0f, 2.25f, 0f);
+                        housing.transform.localScale = new Vector3(0.76f, 0.26f, 0.24f);
+                        Destroy(housing.GetComponent<Collider>());
+                        housing.GetComponent<MeshRenderer>().sharedMaterial =
+                            ProceduralVisuals.CreateLitMaterial(new Color(0.14f, 0.16f, 0.20f), 0.2f, true);
+
+                        Color[] lightCols = { new Color(1f, 0.22f, 0.20f), new Color(1f, 0.82f, 0.14f), new Color(0.18f, 0.94f, 0.44f) };
+                        for (int lc = 0; lc < 3; lc++)
+                        {
+                            var dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                            dot.name = $"SignalLight_{lc}";
+                            dot.transform.SetParent(housing.transform, false);
+                            dot.transform.localPosition = new Vector3((lc - 1) * 0.30f, 0f, -0.48f);
+                            dot.transform.localScale = new Vector3(0.22f, 0.62f, 0.28f);
+                            Destroy(dot.GetComponent<Collider>());
+                            dot.GetComponent<MeshRenderer>().sharedMaterial =
+                                ProceduralVisuals.CreateEmissiveMaterial(lightCols[lc], lightCols[lc], 2.2f);
+                        }
+                    }
                 }
             }
         }

@@ -149,7 +149,7 @@ namespace OneSecondDelivery.UI
 
             var scaler = _titleCanvasObj.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.referenceResolution = new Vector2(1520f, 900f);
             scaler.matchWidthOrHeight = 0.5f;
             _titleCanvasObj.AddComponent<GraphicRaycaster>();
 
@@ -279,7 +279,7 @@ namespace OneSecondDelivery.UI
 
             var scaler = _endingCanvasObj.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.referenceResolution = new Vector2(1520f, 900f);
             scaler.matchWidthOrHeight = 0.5f;
             _endingCanvasObj.AddComponent<GraphicRaycaster>();
 

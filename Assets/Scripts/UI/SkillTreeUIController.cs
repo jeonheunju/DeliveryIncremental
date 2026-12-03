@@ -188,7 +188,7 @@ namespace OneSecondDelivery.UI
 
             float fit = Mathf.Min(usableW / graphW, usableH / graphH);
             // 너무 작아지면 글자를 읽을 수 없으므로 하한을 둔다(대신 '전체 보기' 버튼으로 정확히 맞춤).
-            _fitScale = Mathf.Clamp(fit, 0.42f, 1.0f);
+            _fitScale = Mathf.Clamp(fit, 0.52f, 1.05f);
         }
 
         private void ShowWholeTree()
@@ -204,6 +204,8 @@ namespace OneSecondDelivery.UI
         private void CenterOnRecommendedRegion()
         {
             if (_graphContainer == null || GameManager.Instance == null) return;
+            // 기본 열기 시 글자가 뭉개지지 않도록 또렷한 1.02배 확대 상태로 표시
+            float readScale = 1.02f;
             float targetY = GameManager.Instance.HighestUnlockedPhase switch
             {
                 GamePhase.Neighborhood => 320f,
@@ -213,6 +215,9 @@ namespace OneSecondDelivery.UI
                 GamePhase.Continental => -520f,
                 _ => -560f
             };
+            _graphContainer.localScale = Vector3.one * readScale;
+            _graphContainer.anchoredPosition = new Vector2(0f, -targetY * readScale - 30f);
+            return;
             float scale = Mathf.Max(_fitScale, 0.62f);
             _graphContainer.anchoredPosition = new Vector2(0f, targetY * scale);
             _graphContainer.localScale = Vector3.one * scale;
@@ -441,7 +446,7 @@ namespace OneSecondDelivery.UI
 
             var scaler = _rootCanvasObj.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.referenceResolution = new Vector2(1440f, 860f);
             scaler.matchWidthOrHeight = 0.5f;
             _rootCanvasObj.AddComponent<GraphicRaycaster>();
 

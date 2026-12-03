@@ -61,6 +61,7 @@ namespace OneSecondDelivery.Courier
         private int _manualCombo;
         private float _manualComboTimer;
         private float _coinSpawnTimer = 3.5f;
+        private float _carHonkCooldown;
 
         private Vector3 _currentVelocity;
         private Transform _coinsRoot;
@@ -220,6 +221,7 @@ namespace OneSecondDelivery.Courier
             if (_dashCooldown > 0f) _dashCooldown = Mathf.Max(0f, _dashCooldown - dt);
             if (_coinBoostRemaining > 0f) _coinBoostRemaining = Mathf.Max(0f, _coinBoostRemaining - dt);
             if (_pickupCooldown > 0f) _pickupCooldown = Mathf.Max(0f, _pickupCooldown - dt);
+            if (_carHonkCooldown > 0f) _carHonkCooldown = Mathf.Max(0f, _carHonkCooldown - dt);
 
             if (_manualComboTimer > 0f)
             {
@@ -279,6 +281,25 @@ namespace OneSecondDelivery.Courier
                 nextPos.x = Mathf.Clamp(nextPos.x, -padX, padX);
                 nextPos.z = Mathf.Clamp(nextPos.z, -padZ, padZ);
                 nextPos = ResolveObstacleCollision(nextPos, 0.62f);
+
+                // 도로 위 자동차와 스치면 경적 + 살짝 튕겨남 (리얼 주행감)
+                if (TrafficAndPedestrianManager.Instance != null &&
+                    TrafficAndPedestrianManager.Instance.TryGetCollidingCar(nextPos, 1.15f, out Vector3 pushDir))
+                {
+                    nextPos = ResolveObstacleCollision(nextPos + pushDir * 0.55f, 0.62f);
+                    if (_carHonkCooldown <= 0f)
+                    {
+                        _carHonkCooldown = 1.6f;
+                        ProceduralAudioManager.Instance?.PlayTruckHorn();
+                        CameraRigController.Instance?.AddShake(0.12f, 0.14f);
+                        FloatingTextManager.Instance?.ShowCustomText(
+                            nextPos + Vector3.up * 2.0f,
+                            "빵빵! 차 조심!",
+                            new Color(1f, 0.45f, 0.25f, 1f),
+                            1.15f);
+                    }
+                }
+
                 nextPos.y = 0f;
                 _riderRoot.position = nextPos;
 
@@ -627,8 +648,8 @@ namespace OneSecondDelivery.Courier
 
             if (_overheadBadge != null)
             {
-                // 라이더가 회전해도 머리 위 "나" 뱃지는 항상 카메라 정면을 수평으로 바라보도록 위치/회전 고정
-                _overheadBadge.position = _riderRoot.position + new Vector3(0f, 3.65f, 0f);
+                // 48° 원근 카메라에서 캐릭터 머리 바로 위에 딱 붙도록 위치/회전 고정
+                _overheadBadge.position = _riderRoot.position + new Vector3(0f, 2.35f, -0.35f);
                 _overheadBadge.rotation = Quaternion.Euler(48f, 0f, 0f);
             }
 
@@ -782,7 +803,7 @@ namespace OneSecondDelivery.Courier
             // 머리 위 "나" 고해상도 뱃지 (회전하지 않는 transform 자식으로 부착해 항상 수평 유지)
             var tagCanvasGo = new GameObject("PlayerOverheadBadge");
             tagCanvasGo.transform.SetParent(transform, false);
-            tagCanvasGo.transform.position = _riderRoot.position + new Vector3(0f, 3.65f, 0f);
+            tagCanvasGo.transform.position = _riderRoot.position + new Vector3(0f, 2.35f, -0.35f);
             tagCanvasGo.transform.rotation = Quaternion.Euler(48f, 0f, 0f);
             tagCanvasGo.transform.localScale = Vector3.one * 0.011f;
             _overheadBadge = tagCanvasGo.transform;

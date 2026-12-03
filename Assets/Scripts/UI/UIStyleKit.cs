@@ -153,8 +153,10 @@ namespace OneSecondDelivery.UI
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<Text>();
-            t.font = ProceduralVisuals.GetUIFont(fontSize);
-            t.fontSize = fontSize;
+            // WebGL 한글 가독성 개선: 최소 폰트 크기 보장 및 살짝 업스케일
+            int crispSize = Mathf.Max(15, fontSize + (fontSize <= 16 ? 2 : 1));
+            t.font = ProceduralVisuals.GetUIFont(crispSize);
+            t.fontSize = crispSize;
             t.fontStyle = style;
             t.color = color;
             t.alignment = align;
@@ -163,10 +165,10 @@ namespace OneSecondDelivery.UI
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
 
-            // 게임 UI 특유의 입체감 있는 텍스트 드롭 섀도우
+            // 깔끔하고 선명한 드롭 섀도우 (작은 글씨가 뭉개지지 않도록 1px만 적용)
             var shadow = go.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.58f);
-            shadow.effectDistance = new Vector2(0f, -2f);
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.45f);
+            shadow.effectDistance = new Vector2(0f, -1f);
             return t;
         }
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using OneSecondDelivery.Core;
 using OneSecondDelivery.Courier;
 using OneSecondDelivery.Feedback;
@@ -73,6 +74,12 @@ namespace OneSecondDelivery.Interaction
         private Text _missionTitleText;
         private Text _missionSubText;
         private Image _missionFill;
+
+        // 네이버 지도 스타일 실시간 미니맵
+        private RectTransform _minimapArea;
+        private RectTransform _minimapPlayerDot;
+        private RectTransform _minimapTargetDot;
+        private readonly List<RectTransform> _minimapShopDots = new List<RectTransform>();
 
         private DispatchOffer _pendingOffer;
         private DispatchOffer _activeOrder;
@@ -258,6 +265,44 @@ namespace OneSecondDelivery.Interaction
             }
 
             RefreshUI();
+            UpdateMinimap();
+        }
+
+        private void UpdateMinimap()
+        {
+            if (_minimapArea == null || _map == null) return;
+            Bounds b = _map.MapBounds;
+            float spanX = Mathf.Max(1f, b.size.x);
+            float spanZ = Mathf.Max(1f, b.size.z);
+            Vector2 areaSize = _minimapArea.rect.size;
+
+            if (_minimapPlayerDot != null && PlayerCourierController.Instance != null)
+            {
+                Vector3 p = PlayerCourierController.Instance.PlayerPosition;
+                float nx = Mathf.Clamp((p.x - b.min.x) / spanX, 0.04f, 0.96f);
+                float ny = Mathf.Clamp((p.z - b.min.z) / spanZ, 0.04f, 0.96f);
+                _minimapPlayerDot.anchoredPosition = new Vector2((nx - 0.5f) * areaSize.x, (ny - 0.5f) * areaSize.y);
+            }
+
+            if (_minimapTargetDot != null)
+            {
+                bool hasTarget = _activeOrder != null;
+                if (_minimapTargetDot.gameObject.activeSelf != hasTarget)
+                {
+                    _minimapTargetDot.gameObject.SetActive(hasTarget);
+                }
+                if (hasTarget)
+                {
+                    Vector3 tp = _activeOrderPickedUp
+                        ? _activeOrder.Destination.VisualCenter
+                        : _activeOrder.Shop.RoadAnchorPosition;
+                    float nx = Mathf.Clamp((tp.x - b.min.x) / spanX, 0.04f, 0.96f);
+                    float ny = Mathf.Clamp((tp.z - b.min.z) / spanZ, 0.04f, 0.96f);
+                    _minimapTargetDot.anchoredPosition = new Vector2((nx - 0.5f) * areaSize.x, (ny - 0.5f) * areaSize.y);
+                    float pulse = 1f + Mathf.Sin(Time.time * 8f) * 0.25f;
+                    _minimapTargetDot.localScale = Vector3.one * pulse;
+                }
+            }
         }
 
         private void CreateNewOffer()
@@ -379,7 +424,7 @@ namespace OneSecondDelivery.Interaction
 
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.referenceResolution = new Vector2(1560f, 920f);
             scaler.matchWidthOrHeight = 0.5f;
             go.AddComponent<GraphicRaycaster>();
 
@@ -555,6 +600,77 @@ namespace OneSecondDelivery.Interaction
             _activeBannerText = UIStyleKit.CreateText("ActiveOrderTxt", _activeBanner.transform, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
             UIStyleKit.StretchFull(_activeBannerText.GetComponent<RectTransform>());
             _activeBanner.SetActive(false);
+
+            // 4) 네이버 지도 스타일 실시간 미니맵 (좌측 중하단)
+            var mmCard = UIStyleKit.CreateElevatedCard(
+                "NaverMinimapCard", go.transform, _roundedSprite,
+                new Color(0.10f, 0.14f, 0.20f, 0.92f),
+                new Color(0.24f, 0.86f, 0.78f, 0.90f),
+                _config.uiShadowColor, out _, out _);
+            var mmr = mmCard.GetComponent<RectTransform>();
+            mmr.anchorMin = new Vector2(0f, 0f);
+            mmr.anchorMax = new Vector2(0f, 0f);
+            mmr.pivot = new Vector2(0f, 0f);
+            mmr.anchoredPosition = new Vector2(20f, 155f);
+            mmr.sizeDelta = new Vector2(186f, 156f);
+
+            var mmTitle = UIStyleKit.CreateText("MMTitle", mmCard.transform, 12, FontStyle.Bold, new Color(0.75f, 0.96f, 0.92f, 1f), TextAnchor.MiddleCenter);
+            var mmtr = mmTitle.GetComponent<RectTransform>();
+            mmtr.anchorMin = new Vector2(0f, 0.82f);
+            mmtr.anchorMax = new Vector2(1f, 0.98f);
+            mmtr.offsetMin = Vector2.zero;
+            mmtr.offsetMax = Vector2.zero;
+            mmTitle.text = "마포구 실시간 지도";
+
+            var areaGo = new GameObject("MapArea");
+            areaGo.transform.SetParent(mmCard.transform, false);
+            var areaImg = areaGo.AddComponent<Image>();
+            areaImg.color = new Color(0.18f, 0.24f, 0.28f, 1f);
+            _minimapArea = areaGo.GetComponent<RectTransform>();
+            _minimapArea.anchorMin = new Vector2(0.06f, 0.08f);
+            _minimapArea.anchorMax = new Vector2(0.94f, 0.80f);
+            _minimapArea.offsetMin = Vector2.zero;
+            _minimapArea.offsetMax = Vector2.zero;
+
+            Sprite dotSpr = ProceduralVisuals.CreateRoundedSprite(32, 32, 16);
+            if (_map != null)
+            {
+                Bounds b = _map.MapBounds;
+                float spanX = Mathf.Max(1f, b.size.x);
+                float spanZ = Mathf.Max(1f, b.size.z);
+                for (int i = 0; i < _map.Shops.Count; i++)
+                {
+                    var sDot = new GameObject($"ShopDot_{i}");
+                    sDot.transform.SetParent(_minimapArea, false);
+                    var sImg = sDot.AddComponent<Image>();
+                    sImg.sprite = dotSpr;
+                    sImg.color = new Color(0.24f, 0.90f, 0.80f, 0.92f);
+                    var sRect = sDot.GetComponent<RectTransform>();
+                    sRect.sizeDelta = new Vector2(8f, 8f);
+                    Vector3 sp = _map.Shops[i].RoadAnchorPosition;
+                    float nx = Mathf.Clamp((sp.x - b.min.x) / spanX, 0.05f, 0.95f);
+                    float ny = Mathf.Clamp((sp.z - b.min.z) / spanZ, 0.05f, 0.95f);
+                    sRect.anchoredPosition = new Vector2((nx - 0.5f) * 160f, (ny - 0.5f) * 110f);
+                    _minimapShopDots.Add(sRect);
+                }
+            }
+
+            var tDot = new GameObject("TargetDot");
+            tDot.transform.SetParent(_minimapArea, false);
+            var tImg = tDot.AddComponent<Image>();
+            tImg.sprite = dotSpr;
+            tImg.color = new Color(1f, 0.30f, 0.28f, 1f);
+            _minimapTargetDot = tDot.GetComponent<RectTransform>();
+            _minimapTargetDot.sizeDelta = new Vector2(12f, 12f);
+            tDot.SetActive(false);
+
+            var pDot = new GameObject("PlayerDot");
+            pDot.transform.SetParent(_minimapArea, false);
+            var pImg = pDot.AddComponent<Image>();
+            pImg.sprite = dotSpr;
+            pImg.color = new Color(1f, 0.86f, 0.16f, 1f);
+            _minimapPlayerDot = pDot.GetComponent<RectTransform>();
+            _minimapPlayerDot.sizeDelta = new Vector2(11f, 11f);
         }
     }
 }

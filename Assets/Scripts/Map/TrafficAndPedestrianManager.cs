@@ -85,6 +85,26 @@ namespace OneSecondDelivery.Map
             }
         }
 
+        /// <summary>플레이어 라이더가 도로 위 주행 차량과 부딪혔는지 검사한다.</summary>
+        public bool TryGetCollidingCar(Vector3 riderPos, float hitRadius, out Vector3 pushDir)
+        {
+            pushDir = Vector3.zero;
+            float rSqr = hitRadius * hitRadius;
+            for (int i = 0; i < _cars.Count; i++)
+            {
+                if (_cars[i].Root == null) continue;
+                Vector3 diff = riderPos - _cars[i].Root.position;
+                diff.y = 0f;
+                float sqr = diff.sqrMagnitude;
+                if (sqr < rSqr && sqr > 0.0001f)
+                {
+                    pushDir = diff.normalized;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void Update()
         {
             if (_root == null || !_root.gameObject.activeSelf || _map == null) return;
