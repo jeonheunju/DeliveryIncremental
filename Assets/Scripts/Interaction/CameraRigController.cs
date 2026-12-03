@@ -226,17 +226,11 @@ namespace OneSecondDelivery.Interaction
                 }
             }
 
-            // Phase 1(동네)에서는 WASD/방향키로 플레이어 라이더를 직접 조종하고 카메라가 부드럽게 추적한다.
+            // Phase 1(동네)에서는 카메라를 동네 전체가 한눈에 보이도록 고정하고, WASD/방향키는 라이더 이동 전용으로 사용한다.
             PlayerCourierController player = PlayerCourierController.Instance;
-            bool followPlayer = phase == GamePhase.Neighborhood && player != null && player.IsActiveInNeighborhood;
+            bool controlRiderInNeighborhood = phase == GamePhase.Neighborhood && player != null && player.IsActiveInNeighborhood;
 
-            if (followPlayer)
-            {
-                Vector3 desiredFocus = player.PlayerPosition;
-                desiredFocus.y = 0f;
-                _targetFocusPoint = Vector3.Lerp(_targetFocusPoint, desiredFocus, Mathf.Clamp01(Time.unscaledDeltaTime * 7.5f));
-            }
-            else
+            if (!controlRiderInNeighborhood)
             {
                 // Phase 2 이상 광역 뷰에서는 WASD / 화살표로 카메라 패닝
                 float panSpeed = _currentDistance * 0.85f;

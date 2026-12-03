@@ -68,29 +68,33 @@ namespace OneSecondDelivery.UI
             outer.transform.SetParent(parent, false);
             outer.AddComponent<RectTransform>();
 
-            // 드롭 섀도우
+            // 3D 아케이드 게임형 두툼한 하단 입체 베벨 섀도우
             var shadowGo = new GameObject("Shadow");
             shadowGo.transform.SetParent(outer.transform, false);
             shadowGo.AddComponent<LayoutElement>().ignoreLayout = true;
             var shadowImg = shadowGo.AddComponent<Image>();
             shadowImg.sprite = roundedSprite;
             shadowImg.type = Image.Type.Sliced;
-            shadowImg.color = shadowColor;
+            shadowImg.color = new Color(0.03f, 0.05f, 0.10f, Mathf.Max(0.68f, shadowColor.a));
             shadowImg.raycastTarget = false;
             var sr = shadowGo.GetComponent<RectTransform>();
             sr.anchorMin = Vector2.zero;
             sr.anchorMax = Vector2.one;
-            sr.offsetMin = new Vector2(3f, -6f);
-            sr.offsetMax = new Vector2(6f, -3f);
+            sr.offsetMin = new Vector2(0f, -7f);
+            sr.offsetMax = new Vector2(0f, -2f);
 
-            // 보더 레이어
+            // 굵은 게임형 외곽 보더 레이어 (웹 1px 선 탈피)
             var borderGo = new GameObject("Border");
             borderGo.transform.SetParent(outer.transform, false);
             borderGo.AddComponent<LayoutElement>().ignoreLayout = true;
             borderImage = borderGo.AddComponent<Image>();
             borderImage.sprite = roundedSprite;
             borderImage.type = Image.Type.Sliced;
-            borderImage.color = borderColor;
+            borderImage.color = new Color(
+                Mathf.Clamp01(borderColor.r * 1.15f + 0.10f),
+                Mathf.Clamp01(borderColor.g * 1.15f + 0.10f),
+                Mathf.Clamp01(borderColor.b * 1.15f + 0.10f),
+                Mathf.Max(0.62f, borderColor.a));
             borderImage.raycastTarget = false;
             StretchFull(borderGo.GetComponent<RectTransform>());
 
@@ -105,8 +109,23 @@ namespace OneSecondDelivery.UI
             var br = bodyGo.GetComponent<RectTransform>();
             br.anchorMin = Vector2.zero;
             br.anchorMax = Vector2.one;
-            br.offsetMin = new Vector2(1.5f, 1.5f);
-            br.offsetMax = new Vector2(-1.5f, -1.5f);
+            br.offsetMin = new Vector2(3.5f, 3.5f);
+            br.offsetMax = new Vector2(-3.5f, -3.5f);
+
+            // 상단 아케이드 광택(글로시) 하이라이트 스트립
+            var glossGo = new GameObject("TopGloss");
+            glossGo.transform.SetParent(bodyGo.transform, false);
+            glossGo.AddComponent<LayoutElement>().ignoreLayout = true;
+            var glossImg = glossGo.AddComponent<Image>();
+            glossImg.sprite = roundedSprite;
+            glossImg.type = Image.Type.Sliced;
+            glossImg.color = new Color(1f, 1f, 1f, 0.08f);
+            glossImg.raycastTarget = false;
+            var gr = glossGo.GetComponent<RectTransform>();
+            gr.anchorMin = new Vector2(0.02f, 0.56f);
+            gr.anchorMax = new Vector2(0.98f, 0.96f);
+            gr.offsetMin = Vector2.zero;
+            gr.offsetMax = Vector2.zero;
 
             return outer;
         }
@@ -143,6 +162,11 @@ namespace OneSecondDelivery.UI
             t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
+
+            // 게임 UI 특유의 입체감 있는 텍스트 드롭 섀도우
+            var shadow = go.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.58f);
+            shadow.effectDistance = new Vector2(0f, -2f);
             return t;
         }
 

@@ -1067,16 +1067,16 @@ namespace OneSecondDelivery.UI
 
         private void BuildBottomDock(Transform parent)
         {
-            // 조작 힌트 바: 15px 2줄까지 들어가도록 높이·폭을 넓히고 독 위로 올린다.
-            var hintPanel = UIStyleKit.CreateElevatedCard("ContextHint", parent, _roundedSprite, new Color(0.08f, 0.10f, 0.15f, 0.86f), _config.uiBorderLight, _config.uiShadowColor, out _, out _);
+            // 컴팩트한 게임형 키 조작 알약 뱃지 (웹 툴바 느낌 제거)
+            var hintPanel = UIStyleKit.CreateElevatedCard("ContextHint", parent, _roundedSprite, new Color(0.11f, 0.16f, 0.28f, 0.88f), new Color(1f, 0.86f, 0.30f, 0.75f), _config.uiShadowColor, out _, out _);
             _hintPanel = hintPanel;
             var hr = hintPanel.GetComponent<RectTransform>();
             hr.anchorMin = new Vector2(0.5f, 0f);
             hr.anchorMax = new Vector2(0.5f, 0f);
             hr.pivot = new Vector2(0.5f, 0f);
-            hr.anchoredPosition = new Vector2(0f, 132f);
-            hr.sizeDelta = new Vector2(1180f, 40f);
-            _hintText = UIStyleKit.CreateText("Hint", hintPanel.transform, 15, FontStyle.Bold, new Color(0.88f, 0.93f, 0.97f, 1f), TextAnchor.MiddleCenter);
+            hr.anchoredPosition = new Vector2(0f, 120f);
+            hr.sizeDelta = new Vector2(760f, 34f);
+            _hintText = UIStyleKit.CreateText("Hint", hintPanel.transform, 14, FontStyle.Bold, new Color(1f, 0.96f, 0.82f, 1f), TextAnchor.MiddleCenter);
             _hintText.verticalOverflow = VerticalWrapMode.Truncate;
             var htr = _hintText.GetComponent<RectTransform>();
             htr.anchorMin = Vector2.zero;
@@ -1084,14 +1084,14 @@ namespace OneSecondDelivery.UI
             htr.offsetMin = new Vector2(14f, 2f);
             htr.offsetMax = new Vector2(-14f, -2f);
 
-            // 하단 독: 화면 폭 비율(6%~94%)로 늘어나 어떤 창 크기에서도 넘치지 않는다.
-            var dock = UIStyleKit.CreateElevatedCard("BottomDock", parent, _roundedSprite, _config.uiGlassDark, _config.uiBorderLight, _config.uiShadowColor, out _, out _);
+            // 하단 게임 액션 독 (콤팩트하게 줄여 3D 게임 시야 확보)
+            var dock = UIStyleKit.CreateElevatedCard("BottomDock", parent, _roundedSprite, new Color(0.12f, 0.17f, 0.30f, 0.92f), new Color(0.38f, 0.86f, 0.98f, 0.72f), _config.uiShadowColor, out _, out _);
             _dockRect = dock.GetComponent<RectTransform>();
-            _dockRect.anchorMin = new Vector2(0.06f, 0f);
-            _dockRect.anchorMax = new Vector2(0.94f, 0f);
+            _dockRect.anchorMin = new Vector2(0.12f, 0f);
+            _dockRect.anchorMax = new Vector2(0.88f, 0f);
             _dockRect.pivot = new Vector2(0.5f, 0f);
-            _dockRect.anchoredPosition = new Vector2(0f, 16f);
-            _dockRect.sizeDelta = new Vector2(0f, 108f);
+            _dockRect.anchoredPosition = new Vector2(0f, 14f);
+            _dockRect.sizeDelta = new Vector2(0f, 96f);
 
             var layout = dock.AddComponent<HorizontalLayoutGroup>();
             layout.padding = new RectOffset(12, 12, 10, 10);

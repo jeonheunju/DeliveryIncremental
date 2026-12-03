@@ -107,8 +107,17 @@ namespace OneSecondDelivery.Interaction
                 }
             }
 
+            bool hideNeighborhoodCursorRing = viewing == GamePhase.Neighborhood && !blackholeActive && !InputAdapter.GetMouseLeftHeld();
+            if (_auraVisual != null && _auraVisual.gameObject.activeSelf == hideNeighborhoodCursorRing)
+            {
+                _auraVisual.gameObject.SetActive(!hideNeighborhoodCursorRing);
+            }
+
             UpdateJetstreamBrush(viewing);
-            UpdateAuraVisual(boostedAny || blackholeActive, viewing);
+            if (!hideNeighborhoodCursorRing)
+            {
+                UpdateAuraVisual(boostedAny || blackholeActive, viewing);
+            }
             _prevCursorPos = _worldCursorPos;
         }
 

@@ -156,10 +156,10 @@ namespace OneSecondDelivery.UI
             var dim = new GameObject("Backdrop");
             dim.transform.SetParent(_titleCanvasObj.transform, false);
             var dimImg = dim.AddComponent<Image>();
-            dimImg.color = new Color(0.06f, 0.09f, 0.14f, 0.42f);
+            dimImg.color = new Color(0.05f, 0.09f, 0.16f, 0.24f);
             UIStyleKit.StretchFull(dim.GetComponent<RectTransform>());
 
-            var card = UIStyleKit.CreateElevatedCard("TitleCard", _titleCanvasObj.transform, _roundedSprite, _config.uiGlassDark, _config.uiBorderLight, _config.uiShadowColor, out _, out _);
+            var card = UIStyleKit.CreateElevatedCard("TitleCard", _titleCanvasObj.transform, _roundedSprite, new Color(0.11f, 0.16f, 0.28f, 0.93f), new Color(1f, 0.84f, 0.25f, 0.92f), _config.uiShadowColor, out _, out _);
             var r = card.GetComponent<RectTransform>();
             r.anchorMin = new Vector2(0.5f, 0.5f);
             r.anchorMax = new Vector2(0.5f, 0.5f);

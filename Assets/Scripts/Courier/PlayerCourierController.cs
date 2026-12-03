@@ -41,7 +41,9 @@ namespace OneSecondDelivery.Courier
         private Transform _parcelAnchor;
         private TrailRenderer _dashTrail;
         private Transform _playerRing;
+        private Transform _playerArrow;
         private LineRenderer _guideLine;
+        private float _stepDustTimer;
 
         private DestinationNode _targetDestination;
         private int _carriedParcels;
@@ -160,10 +162,22 @@ namespace OneSecondDelivery.Courier
         private void ResetPlayerPosition()
         {
             if (_riderRoot == null) return;
-            Vector3 startPos = Vector3.zero;
-            if (_map != null && _map.Shops.Count > 0)
+            // 동네 정중앙 메인 도로에 배치해 게임 시작 즉시 한눈에 보이고 WASD로 바로 조작 가능하게
+            Vector3 startPos = new Vector3(0f, 0f, -1.5f);
+            if (_map != null && _map.Graph != null && _map.Graph.Nodes.Count > 0)
             {
-                startPos = _map.Shops[0].RoadAnchorPosition + new Vector3(0f, 0f, -1.2f);
+                RoadNode nearest = _map.Graph.Nodes[0];
+                float bestSqr = float.MaxValue;
+                for (int i = 0; i < _map.Graph.Nodes.Count; i++)
+                {
+                    float sqr = _map.Graph.Nodes[i].Position.sqrMagnitude;
+                    if (sqr < bestSqr)
+                    {
+                        bestSqr = sqr;
+                        nearest = _map.Graph.Nodes[i];
+                    }
+                }
+                startPos = nearest.Position;
             }
             startPos.y = 0f;
             _riderRoot.position = startPos;
@@ -516,9 +530,26 @@ namespace OneSecondDelivery.Courier
 
             if (_playerRing != null)
             {
-                float pulse = (turbo ? 2.15f : 1.75f) + Mathf.Sin(Time.time * 8f) * 0.14f;
+                float pulse = (turbo ? 2.45f : 2.05f) + Mathf.Sin(Time.time * 8f) * 0.16f;
                 _playerRing.localScale = new Vector3(pulse, pulse, 1f);
-                _playerRing.Rotate(0f, 0f, 36f * dt, Space.Self);
+                _playerRing.Rotate(0f, 0f, 45f * dt, Space.Self);
+            }
+
+            if (_playerArrow != null)
+            {
+                _playerArrow.localPosition = new Vector3(0f, 2.35f + Mathf.Sin(Time.time * 7f) * 0.22f, 0f);
+                _playerArrow.Rotate(0f, 120f * dt, 0f, Space.Self);
+            }
+
+            if (_currentVelocity.sqrMagnitude > 6f)
+            {
+                _stepDustTimer -= dt;
+                if (_stepDustTimer <= 0f)
+                {
+                    _stepDustTimer = turbo ? 0.08f : 0.20f;
+                    Color dustCol = turbo ? new Color(0.32f, 0.96f, 1f) : new Color(1f, 0.96f, 0.85f);
+                    VfxParticleManager.Instance?.PlayJetSpark(_riderRoot.position + Vector3.up * 0.15f, dustCol, turbo ? 0.65f : 0.42f);
+                }
             }
 
             if (_guideLine != null)
@@ -581,10 +612,20 @@ namespace OneSecondDelivery.Courier
             var go = new GameObject("PlayerAceRider");
             go.transform.SetParent(transform, false);
             _riderRoot = go.transform;
-            _riderRoot.localScale = Vector3.one * 1.18f;
+            _riderRoot.localScale = Vector3.one * 1.48f;
 
             _walkRig = VehicleMeshFactory.BuildVehicle(VehicleTier.Walk, _riderRoot, _config);
             _bicycleRig = VehicleMeshFactory.BuildVehicle(VehicleTier.Bicycle, _riderRoot, _config);
+
+            // 머리 위 통통 튀는 황금색 아케이드 플레이어 포인터 (다이아몬드)
+            var arrowGo = new GameObject("PlayerPointerArrow");
+            arrowGo.transform.SetParent(_riderRoot, false);
+            arrowGo.transform.localPosition = new Vector3(0f, 2.35f, 0f);
+            arrowGo.transform.localScale = new Vector3(0.48f, 0.62f, 0.48f);
+            arrowGo.AddComponent<MeshFilter>().sharedMesh = ProceduralVisuals.GetBeveledDiamondMesh();
+            arrowGo.AddComponent<MeshRenderer>().sharedMaterial =
+                ProceduralVisuals.CreateEmissiveMaterial(new Color(1f, 0.86f, 0.14f), new Color(1f, 0.72f, 0.05f), 2.4f);
+            _playerArrow = arrowGo.transform;
 
             // 플레이어 발밑 빛나는 골드-민트 링
             Texture2D ringTex = ProceduralVisuals.CreateSoftRingTexture(256, 0.72f, 0.95f, 0.16f);
@@ -648,9 +689,9 @@ namespace OneSecondDelivery.Courier
             // 머리 위 "나 (WASD)" 고해상도 뱃지
             var tagCanvasGo = new GameObject("PlayerOverheadBadge");
             tagCanvasGo.transform.SetParent(_riderRoot, false);
-            tagCanvasGo.transform.localPosition = new Vector3(0f, 2.15f, 0f);
+            tagCanvasGo.transform.localPosition = new Vector3(0f, 3.05f, 0f);
             tagCanvasGo.transform.rotation = Quaternion.Euler(56f, 0f, 0f);
-            tagCanvasGo.transform.localScale = Vector3.one * 0.0095f;
+            tagCanvasGo.transform.localScale = Vector3.one * 0.0085f;
             var canvas = tagCanvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 14;
