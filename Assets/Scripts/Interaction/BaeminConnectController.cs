@@ -1,0 +1,560 @@
+using OneSecondDelivery.Core;
+using OneSecondDelivery.Courier;
+using OneSecondDelivery.Feedback;
+using OneSecondDelivery.Map;
+using OneSecondDelivery.UI;
+using OneSecondDelivery.Visuals;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace OneSecondDelivery.Interaction
+{
+    /// <summary>
+    /// 배민커넥트 스타일 실시간 배달 콜(가게·한국 고객 주소·예상 거리·배달료·수락/거절 선택창)과
+    /// '시간 내 N건 달성 보너스 프로모션' 미션을 관리한다.
+    /// </summary>
+    public sealed class BaeminConnectController : MonoBehaviour
+    {
+        public sealed class DispatchOffer
+        {
+            public ShopNode Shop;
+            public DestinationNode Destination;
+            public string CustomerAddress;
+            public int DistanceMeters;
+            public double FeeReward;
+            public float OfferTimeRemaining;
+            public float OfferDuration;
+        }
+
+        public static BaeminConnectController Instance { get; private set; }
+
+        private static readonly string[] SampleKoreanAddresses =
+        {
+            "서울 마포구 잔다리로 42, 302호",
+            "서울 마포구 서교동 푸르지오 104동 802호",
+            "서울 마포구 연남로 19길 12, 201호",
+            "서울 마포구 와우산로 88, 5층 스튜디오",
+            "서울 마포구 합정동 메세나폴리스 B동 1403호",
+            "서울 마포구 어울마당로 65, 401호",
+            "서울 마포구 월드컵북로 120, 602호",
+            "서울 마포구 망원로 7길 24, 102호",
+            "서울 마포구 동교로 156, 라온빌 305호",
+            "서울 마포구 성미산로 33, 2층 카페 앞",
+            "서울 마포구 독막로 9길 18, 404호",
+            "서울 마포구 상수동 래미안 202동 1104호",
+            "서울 마포구 양화로 160, 709호",
+            "서울 마포구 토정로 55, 리버뷰 501호",
+            "서울 마포구 신촌로 4길 21, 301호",
+            "서울 마포구 홍익로 25, 204호"
+        };
+
+        private GameConfig _config;
+        private NeighborhoodMapGenerator _map;
+        private CourierManager _courierManager;
+        private Sprite _roundedSprite;
+
+        private Canvas _canvas;
+
+        // 콜 수락/거절 팝업 UI
+        private GameObject _offerCard;
+        private Text _offerFeeText;
+        private Text _offerShopText;
+        private Text _offerAddrText;
+        private Text _offerDistText;
+        private Text _offerTimerText;
+        private Image _offerTimerFill;
+
+        // 진행 중 배달 상태 배너
+        private GameObject _activeBanner;
+        private Text _activeBannerText;
+
+        // 시간 내 N건 보너스 미션 카드
+        private GameObject _missionCard;
+        private Text _missionTitleText;
+        private Text _missionSubText;
+        private Image _missionFill;
+
+        private DispatchOffer _pendingOffer;
+        private DispatchOffer _activeOrder;
+        private bool _activeOrderPickedUp;
+        private float _nextOfferDelay = 1.6f;
+
+        // 배민 프로모션 미션 상태
+        private int _missionTier = 1;
+        private int _missionTargetCount = 3;
+        private int _missionProgress;
+        private float _missionTimeRemaining = 180f;
+        private float _missionDuration = 180f;
+        private double _missionBonusReward = 350d;
+
+        public DispatchOffer ActiveOrder => _activeOrder;
+        public bool IsActiveOrderPickedUp => _activeOrderPickedUp;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+        }
+
+        public void Initialize(GameConfig config, NeighborhoodMapGenerator map, CourierManager courierManager)
+        {
+            _config = config;
+            _map = map;
+            _courierManager = courierManager;
+            _roundedSprite = ProceduralVisuals.CreateRoundedSprite(96, 64, 18);
+
+            BuildUI();
+            ResetMission(1);
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnGameReset -= HandleGameReset;
+                GameManager.Instance.OnGameReset += HandleGameReset;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnGameReset -= HandleGameReset;
+            }
+        }
+
+        private void HandleGameReset()
+        {
+            _pendingOffer = null;
+            _activeOrder = null;
+            _activeOrderPickedUp = false;
+            _nextOfferDelay = 1.5f;
+            ResetMission(1);
+            RefreshUI();
+        }
+
+        private void ResetMission(int tier)
+        {
+            _missionTier = Mathf.Max(1, tier);
+            _missionTargetCount = 2 + _missionTier; // 1단계 3건, 2단계 4건, 3단계 5건...
+            _missionProgress = 0;
+            _missionDuration = 150f + (_missionTier - 1) * 30f;
+            _missionTimeRemaining = _missionDuration;
+            double baseReward = GameManager.Instance != null
+                ? GameManager.Instance.GetPhaseBaseReward(GamePhase.Neighborhood)
+                : 24d;
+            _missionBonusReward = System.Math.Round(baseReward * (8d + _missionTier * 6d));
+        }
+
+        public void NotifyActiveOrderPickedUp()
+        {
+            if (_activeOrder == null) return;
+            _activeOrderPickedUp = true;
+            if (_activeOrder.Destination != null)
+            {
+                _activeOrder.Destination.SetPlayerTarget(true);
+            }
+            RefreshUI();
+        }
+
+        public void NotifyActiveOrderDelivered()
+        {
+            if (_activeOrder != null)
+            {
+                if (_activeOrder.Destination != null)
+                {
+                    _activeOrder.Destination.SetPlayerTarget(false);
+                }
+                double fee = _activeOrder.FeeReward;
+                GameManager.Instance?.AddDirectMoney(fee);
+                FloatingTextManager.Instance?.ShowCustomText(
+                    PlayerCourierController.Instance != null
+                        ? PlayerCourierController.Instance.PlayerPosition + Vector3.up * 2.2f
+                        : Vector3.up * 2f,
+                    $"배달 완료! 배달료 +{NumberFormatter.FormatMoney(fee)}",
+                    new Color(0.24f, 0.96f, 0.86f, 1f),
+                    1.32f);
+                _activeOrder = null;
+                _activeOrderPickedUp = false;
+                _nextOfferDelay = 2.2f;
+            }
+
+            RegisterMissionDelivery();
+            RefreshUI();
+        }
+
+        public void RegisterMissionDelivery()
+        {
+            _missionProgress++;
+            if (_missionProgress >= _missionTargetCount)
+            {
+                double bonus = _missionBonusReward;
+                GameManager.Instance?.AddDirectMoney(bonus);
+                GameManager.Instance?.PushToast(
+                    $"🎉 배민 미션 {_missionTier}단계 달성! 보너스 +{NumberFormatter.FormatMoney(bonus)} 지급!",
+                    new Color(1f, 0.84f, 0.22f, 1f));
+                ProceduralAudioManager.Instance?.PlayGoldenFanfare();
+                if (PlayerCourierController.Instance != null)
+                {
+                    VfxParticleManager.Instance?.PlayGoldenExplosion(PlayerCourierController.Instance.PlayerPosition, 1.0f);
+                }
+                ResetMission(_missionTier + 1);
+            }
+            RefreshUI();
+        }
+
+        private void Update()
+        {
+            if (_config == null || _map == null || GameManager.Instance == null) return;
+
+            bool show = GameManager.Instance.ViewingPhase == GamePhase.Neighborhood &&
+                        !GameManager.Instance.IsTitleOpen &&
+                        !GameManager.Instance.IsSkillTreeOpen &&
+                        !GameManager.Instance.IsEndingPlaying &&
+                        (ProgressionUIController.Instance == null || !ProgressionUIController.Instance.IsOpen);
+
+            if (_canvas != null && _canvas.gameObject.activeSelf != show)
+            {
+                _canvas.gameObject.SetActive(show);
+            }
+
+            if (!show) return;
+
+            float dt = Time.deltaTime;
+
+            // 미션 타이머
+            _missionTimeRemaining -= dt;
+            if (_missionTimeRemaining <= 0f)
+            {
+                GameManager.Instance.PushToast("⏰ 배민 미션 시간 종료! 새 미션이 시작됩니다.", new Color(1f, 0.62f, 0.28f, 1f));
+                ResetMission(_missionTier);
+            }
+
+            // 신규 배차 콜 생성 & 카운트다운
+            if (_activeOrder == null)
+            {
+                if (_pendingOffer != null)
+                {
+                    _pendingOffer.OfferTimeRemaining -= dt;
+                    if (InputAdapter.GetKeyDown(KeyCode.E))
+                    {
+                        AcceptPendingOffer();
+                    }
+                    else if (InputAdapter.GetKeyDown(KeyCode.X) || _pendingOffer.OfferTimeRemaining <= 0f)
+                    {
+                        RejectPendingOffer();
+                    }
+                }
+                else
+                {
+                    _nextOfferDelay -= dt;
+                    if (_nextOfferDelay <= 0f)
+                    {
+                        CreateNewOffer();
+                    }
+                }
+            }
+
+            RefreshUI();
+        }
+
+        private void CreateNewOffer()
+        {
+            if (_map.Shops.Count == 0 || _map.Destinations.Count == 0) return;
+
+            ShopNode shop = _map.Shops[Random.Range(0, _map.Shops.Count)];
+            DestinationNode dest = _courierManager != null
+                ? _courierManager.PickDestination(shop)
+                : _map.Destinations[Random.Range(0, _map.Destinations.Count)];
+            if (dest == null) return;
+
+            Vector3 playerPos = PlayerCourierController.Instance != null
+                ? PlayerCourierController.Instance.PlayerPosition
+                : Vector3.zero;
+            float distToShop = Vector3.Distance(playerPos, shop.RoadAnchorPosition);
+            float distToDest = Vector3.Distance(shop.RoadAnchorPosition, dest.RoadAnchorPosition);
+            int meters = Mathf.Clamp(Mathf.RoundToInt((distToShop + distToDest) * 12f), 140, 1850);
+
+            double baseReward = GameManager.Instance.GetPhaseBaseReward(GamePhase.Neighborhood);
+            double distBonus = (meters / 100d) * (baseReward * 0.45d);
+            bool isRush = FeverAndRushManager.Instance != null && FeverAndRushManager.Instance.IsRushActive;
+            double fee = System.Math.Round((baseReward * 2.4d + distBonus) * (isRush ? 1.4d : 1.0d));
+
+            _pendingOffer = new DispatchOffer
+            {
+                Shop = shop,
+                Destination = dest,
+                CustomerAddress = SampleKoreanAddresses[Random.Range(0, SampleKoreanAddresses.Length)],
+                DistanceMeters = meters,
+                FeeReward = fee,
+                OfferDuration = 14f,
+                OfferTimeRemaining = 14f
+            };
+
+            ProceduralAudioManager.Instance?.PlayBicycleBell();
+        }
+
+        public void AcceptPendingOffer()
+        {
+            if (_pendingOffer == null) return;
+
+            _activeOrder = _pendingOffer;
+            _pendingOffer = null;
+            _activeOrderPickedUp = false;
+
+            if (_activeOrder.Shop != null && !_activeOrder.Shop.HasWaitingParcels)
+            {
+                _activeOrder.Shop.EnqueueParcel(1);
+            }
+
+            PlayerCourierController.Instance?.AssignBaeminOrder(_activeOrder);
+            ProceduralAudioManager.Instance?.PlayUpgradeChime();
+            RefreshUI();
+        }
+
+        public void RejectPendingOffer()
+        {
+            if (_pendingOffer == null) return;
+            _pendingOffer = null;
+            _nextOfferDelay = 3.2f;
+            ProceduralAudioManager.Instance?.PlaySweepPop();
+            RefreshUI();
+        }
+
+        private void RefreshUI()
+        {
+            if (_missionTitleText != null)
+            {
+                int mins = Mathf.Max(0, Mathf.FloorToInt(_missionTimeRemaining / 60f));
+                int secs = Mathf.Max(0, Mathf.FloorToInt(_missionTimeRemaining % 60f));
+                _missionTitleText.text = $"배민 미션 {_missionTier}단계 · {mins:00}:{secs:00} 내 {_missionTargetCount}건 ({_missionProgress}/{_missionTargetCount})";
+            }
+            if (_missionSubText != null)
+            {
+                _missionSubText.text = $"달성 시 보너스 +{NumberFormatter.FormatMoney(_missionBonusReward)}";
+            }
+            if (_missionFill != null)
+            {
+                _missionFill.fillAmount = Mathf.Clamp01((float)_missionProgress / Mathf.Max(1, _missionTargetCount));
+            }
+
+            bool showOffer = _pendingOffer != null && _activeOrder == null;
+            if (_offerCard != null && _offerCard.activeSelf != showOffer)
+            {
+                _offerCard.SetActive(showOffer);
+            }
+            if (showOffer)
+            {
+                _offerFeeText.text = $"배달료 {NumberFormatter.FormatMoney(_pendingOffer.FeeReward)}";
+                _offerShopText.text = $"픽업: {_pendingOffer.Shop.DisplayName}";
+                _offerAddrText.text = $"전달: {_pendingOffer.CustomerAddress}";
+                _offerDistText.text = $"예상 거리 약 {_pendingOffer.DistanceMeters}m";
+                _offerTimerText.text = $"{Mathf.CeilToInt(_pendingOffer.OfferTimeRemaining)}초";
+                _offerTimerFill.fillAmount = Mathf.Clamp01(_pendingOffer.OfferTimeRemaining / Mathf.Max(1f, _pendingOffer.OfferDuration));
+            }
+
+            bool showActive = _activeOrder != null;
+            if (_activeBanner != null && _activeBanner.activeSelf != showActive)
+            {
+                _activeBanner.SetActive(showActive);
+            }
+            if (showActive && _activeBannerText != null)
+            {
+                string step = _activeOrderPickedUp
+                    ? $"[전달 중] {_activeOrder.CustomerAddress}"
+                    : $"[픽업 이동] {_activeOrder.Shop.DisplayName} → {_activeOrder.CustomerAddress}";
+                _activeBannerText.text = $"{step}  |  {NumberFormatter.FormatMoney(_activeOrder.FeeReward)}";
+            }
+        }
+
+        private void BuildUI()
+        {
+            var go = new GameObject("BaeminConnectCanvas");
+            go.transform.SetParent(transform, false);
+            _canvas = go.AddComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 65;
+
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            go.AddComponent<GraphicRaycaster>();
+
+            // 1) 좌상단 배민 시간제한 보너스 미션 카드
+            _missionCard = UIStyleKit.CreateElevatedCard(
+                "BaeminMissionCard", go.transform, _roundedSprite,
+                new Color(0.09f, 0.17f, 0.24f, 0.94f),
+                new Color(0.16f, 0.84f, 0.78f, 0.92f),
+                _config.uiShadowColor, out _, out _);
+            var mr = _missionCard.GetComponent<RectTransform>();
+            mr.anchorMin = new Vector2(0f, 1f);
+            mr.anchorMax = new Vector2(0f, 1f);
+            mr.pivot = new Vector2(0f, 1f);
+            mr.anchoredPosition = new Vector2(22f, -196f);
+            mr.sizeDelta = new Vector2(470f, 76f);
+
+            _missionTitleText = UIStyleKit.CreateText("MissionTitle", _missionCard.transform, 15, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
+            var mtr = _missionTitleText.GetComponent<RectTransform>();
+            mtr.anchorMin = new Vector2(0f, 0.50f);
+            mtr.anchorMax = new Vector2(1f, 0.92f);
+            mtr.offsetMin = new Vector2(16f, 0f);
+            mtr.offsetMax = new Vector2(-14f, 0f);
+
+            _missionSubText = UIStyleKit.CreateText("MissionSub", _missionCard.transform, 14, FontStyle.Bold, new Color(1f, 0.86f, 0.24f, 1f), TextAnchor.MiddleLeft);
+            var msr = _missionSubText.GetComponent<RectTransform>();
+            msr.anchorMin = new Vector2(0f, 0.22f);
+            msr.anchorMax = new Vector2(1f, 0.54f);
+            msr.offsetMin = new Vector2(16f, 0f);
+            msr.offsetMax = new Vector2(-14f, 0f);
+
+            var mBarBg = new GameObject("BarBg");
+            mBarBg.transform.SetParent(_missionCard.transform, false);
+            var mBgImg = mBarBg.AddComponent<Image>();
+            mBgImg.sprite = _roundedSprite;
+            mBgImg.type = Image.Type.Sliced;
+            mBgImg.color = new Color(0.15f, 0.22f, 0.30f, 1f);
+            var mbr = mBarBg.GetComponent<RectTransform>();
+            mbr.anchorMin = new Vector2(0f, 0.08f);
+            mbr.anchorMax = new Vector2(1f, 0.20f);
+            mbr.offsetMin = new Vector2(16f, 0f);
+            mbr.offsetMax = new Vector2(-16f, 0f);
+
+            var mFillGo = new GameObject("Fill");
+            mFillGo.transform.SetParent(mBarBg.transform, false);
+            _missionFill = mFillGo.AddComponent<Image>();
+            _missionFill.sprite = ProceduralVisuals.CreateRoundedSprite(64, 32, 8);
+            _missionFill.type = Image.Type.Filled;
+            _missionFill.fillMethod = Image.FillMethod.Horizontal;
+            _missionFill.color = new Color(0.18f, 0.86f, 0.78f, 1f);
+            UIStyleKit.StretchFull(mFillGo.GetComponent<RectTransform>());
+
+            // 2) 우측 배민커넥트 스타일 신규 배차 콜 수락/거절 팝업
+            _offerCard = UIStyleKit.CreateElevatedCard(
+                "BaeminOfferCard", go.transform, _roundedSprite,
+                new Color(0.08f, 0.13f, 0.20f, 0.96f),
+                new Color(0.16f, 0.86f, 0.80f, 0.96f),
+                _config.uiShadowColor, out _, out _);
+            var or = _offerCard.GetComponent<RectTransform>();
+            or.anchorMin = new Vector2(1f, 0.5f);
+            or.anchorMax = new Vector2(1f, 0.5f);
+            or.pivot = new Vector2(1f, 0.5f);
+            or.anchoredPosition = new Vector2(-24f, -20f);
+            or.sizeDelta = new Vector2(400f, 270f);
+
+            var header = UIStyleKit.CreateText("Header", _offerCard.transform, 16, FontStyle.Bold, new Color(0.24f, 0.92f, 0.86f, 1f), TextAnchor.MiddleLeft);
+            var hr = header.GetComponent<RectTransform>();
+            hr.anchorMin = new Vector2(0f, 0.84f);
+            hr.anchorMax = new Vector2(0.75f, 0.96f);
+            hr.offsetMin = new Vector2(18f, 0f);
+            hr.offsetMax = Vector2.zero;
+            header.text = "신규 배차 요청 (배민커넥트)";
+
+            _offerTimerText = UIStyleKit.CreateText("TimerTxt", _offerCard.transform, 15, FontStyle.Bold, new Color(1f, 0.84f, 0.24f, 1f), TextAnchor.MiddleRight);
+            var tr = _offerTimerText.GetComponent<RectTransform>();
+            tr.anchorMin = new Vector2(0.72f, 0.84f);
+            tr.anchorMax = new Vector2(1f, 0.96f);
+            tr.offsetMin = Vector2.zero;
+            tr.offsetMax = new Vector2(-18f, 0f);
+
+            var tBg = new GameObject("TimerBg");
+            tBg.transform.SetParent(_offerCard.transform, false);
+            var tBgImg = tBg.AddComponent<Image>();
+            tBgImg.sprite = _roundedSprite;
+            tBgImg.type = Image.Type.Sliced;
+            tBgImg.color = new Color(0.16f, 0.22f, 0.30f, 1f);
+            var tbr = tBg.GetComponent<RectTransform>();
+            tbr.anchorMin = new Vector2(0f, 0.78f);
+            tbr.anchorMax = new Vector2(1f, 0.83f);
+            tbr.offsetMin = new Vector2(18f, 0f);
+            tbr.offsetMax = new Vector2(-18f, 0f);
+
+            var tFillGo = new GameObject("TimerFill");
+            tFillGo.transform.SetParent(tBg.transform, false);
+            _offerTimerFill = tFillGo.AddComponent<Image>();
+            _offerTimerFill.sprite = ProceduralVisuals.CreateRoundedSprite(64, 32, 8);
+            _offerTimerFill.type = Image.Type.Filled;
+            _offerTimerFill.fillMethod = Image.FillMethod.Horizontal;
+            _offerTimerFill.color = new Color(1f, 0.78f, 0.16f, 1f);
+            UIStyleKit.StretchFull(tFillGo.GetComponent<RectTransform>());
+
+            _offerFeeText = UIStyleKit.CreateText("FeeTxt", _offerCard.transform, 26, FontStyle.Bold, new Color(1f, 0.88f, 0.24f, 1f), TextAnchor.MiddleLeft);
+            var fr = _offerFeeText.GetComponent<RectTransform>();
+            fr.anchorMin = new Vector2(0f, 0.62f);
+            fr.anchorMax = new Vector2(1f, 0.77f);
+            fr.offsetMin = new Vector2(18f, 0f);
+            fr.offsetMax = new Vector2(-18f, 0f);
+
+            _offerShopText = UIStyleKit.CreateText("ShopTxt", _offerCard.transform, 16, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
+            var sr = _offerShopText.GetComponent<RectTransform>();
+            sr.anchorMin = new Vector2(0f, 0.50f);
+            sr.anchorMax = new Vector2(1f, 0.62f);
+            sr.offsetMin = new Vector2(18f, 0f);
+            sr.offsetMax = new Vector2(-18f, 0f);
+
+            _offerAddrText = UIStyleKit.CreateText("AddrTxt", _offerCard.transform, 15, FontStyle.Bold, new Color(0.84f, 0.94f, 1f, 1f), TextAnchor.MiddleLeft);
+            var ar = _offerAddrText.GetComponent<RectTransform>();
+            ar.anchorMin = new Vector2(0f, 0.38f);
+            ar.anchorMax = new Vector2(1f, 0.50f);
+            ar.offsetMin = new Vector2(18f, 0f);
+            ar.offsetMax = new Vector2(-18f, 0f);
+
+            _offerDistText = UIStyleKit.CreateText("DistTxt", _offerCard.transform, 14, FontStyle.Normal, new Color(0.74f, 0.82f, 0.90f, 1f), TextAnchor.MiddleLeft);
+            var dr = _offerDistText.GetComponent<RectTransform>();
+            dr.anchorMin = new Vector2(0f, 0.28f);
+            dr.anchorMax = new Vector2(1f, 0.38f);
+            dr.offsetMin = new Vector2(18f, 0f);
+            dr.offsetMax = new Vector2(-18f, 0f);
+
+            // 거절 버튼
+            var rejGo = UIStyleKit.CreateElevatedCard("RejectBtn", _offerCard.transform, _roundedSprite, new Color(0.28f, 0.32f, 0.38f, 0.98f), new Color(0.60f, 0.66f, 0.74f, 0.8f), _config.uiShadowColor, out Image rejBg, out _);
+            var rjr = rejGo.GetComponent<RectTransform>();
+            rjr.anchorMin = new Vector2(0.05f, 0.06f);
+            rjr.anchorMax = new Vector2(0.38f, 0.25f);
+            rjr.offsetMin = Vector2.zero;
+            rjr.offsetMax = Vector2.zero;
+            var rejBtn = rejGo.AddComponent<Button>();
+            rejBtn.targetGraphic = rejBg;
+            rejBtn.onClick.AddListener(RejectPendingOffer);
+            rejGo.AddComponent<UIButtonJuice>();
+            var rejTxt = UIStyleKit.CreateText("Txt", rejGo.transform, 16, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            rejTxt.text = "거절 [X]";
+            UIStyleKit.StretchFull(rejTxt.GetComponent<RectTransform>());
+
+            // 수락 버튼 (배민 민트)
+            var accGo = UIStyleKit.CreateElevatedCard("AcceptBtn", _offerCard.transform, _roundedSprite, new Color(0.14f, 0.78f, 0.74f, 1f), Color.white, _config.uiShadowColor, out Image accBg, out _);
+            var acr = accGo.GetComponent<RectTransform>();
+            acr.anchorMin = new Vector2(0.42f, 0.06f);
+            acr.anchorMax = new Vector2(0.95f, 0.25f);
+            acr.offsetMin = Vector2.zero;
+            acr.offsetMax = Vector2.zero;
+            var accBtn = accGo.AddComponent<Button>();
+            accBtn.targetGraphic = accBg;
+            accBtn.onClick.AddListener(AcceptPendingOffer);
+            accGo.AddComponent<UIButtonJuice>();
+            var accTxt = UIStyleKit.CreateText("Txt", accGo.transform, 18, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            accTxt.text = "배차 수락 [E]";
+            UIStyleKit.StretchFull(accTxt.GetComponent<RectTransform>());
+
+            _offerCard.SetActive(false);
+
+            // 3) 진행 중 배차 상태 배너 (하단 힌트 바 위)
+            _activeBanner = UIStyleKit.CreateElevatedCard(
+                "ActiveOrderBanner", go.transform, _roundedSprite,
+                new Color(0.10f, 0.26f, 0.28f, 0.94f),
+                new Color(0.24f, 0.92f, 0.86f, 0.95f),
+                _config.uiShadowColor, out _, out _);
+            var abr = _activeBanner.GetComponent<RectTransform>();
+            abr.anchorMin = new Vector2(0.5f, 0f);
+            abr.anchorMax = new Vector2(0.5f, 0f);
+            abr.pivot = new Vector2(0.5f, 0f);
+            abr.anchoredPosition = new Vector2(0f, 160f);
+            abr.sizeDelta = new Vector2(760f, 40f);
+            _activeBannerText = UIStyleKit.CreateText("ActiveOrderTxt", _activeBanner.transform, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            UIStyleKit.StretchFull(_activeBannerText.GetComponent<RectTransform>());
+            _activeBanner.SetActive(false);
+        }
+    }
+}

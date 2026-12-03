@@ -56,8 +56,14 @@ namespace OneSecondDelivery.Bootstrap
             var courierManager = GetOrCreateChildComponent<CourierManager>("CourierManager");
             courierManager.Initialize(config, worldMap.NeighborhoodMap);
 
+            var trafficAndPeds = GetOrCreateChildComponent<TrafficAndPedestrianManager>("TrafficAndPedestrians");
+            trafficAndPeds.Initialize(worldMap.NeighborhoodMap);
+
             var playerCourier = GetOrCreateChildComponent<PlayerCourierController>("PlayerCourier");
             playerCourier.Initialize(config, worldMap.NeighborhoodMap, courierManager);
+
+            var baeminConnect = GetOrCreateChildComponent<BaeminConnectController>("BaeminConnect");
+            baeminConnect.Initialize(config, worldMap.NeighborhoodMap, courierManager);
 
             var routeNetwork = GetOrCreateChildComponent<RouteNetworkController>("RouteNetwork");
             routeNetwork.Initialize(config, worldMap, mainCam);

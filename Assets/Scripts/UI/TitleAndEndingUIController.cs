@@ -228,22 +228,22 @@ namespace OneSecondDelivery.UI
             contTxt.text = "▶ 이어서 배달하기";
             UIStyleKit.StretchFull(contTxt.GetComponent<RectTransform>());
 
-            // 새 게임 시작
-            var startGo = UIStyleKit.CreateElevatedCard("NewGameBtn", card.transform, _roundedSprite, _config.mintPrimaryColor, new Color(1f, 1f, 1f, 0.3f), _config.uiShadowColor, out Image startBody, out _);
+            // 새 게임 시작 (대형 START 버튼)
+            var startGo = UIStyleKit.CreateElevatedCard("NewGameBtn", card.transform, _roundedSprite, new Color(0.14f, 0.80f, 0.74f, 1f), Color.white, _config.uiShadowColor, out Image startBody, out _);
             var str = startGo.GetComponent<RectTransform>();
             str.anchorMin = new Vector2(0.14f, 0f);
             str.anchorMax = new Vector2(0.86f, 0f);
             str.pivot = new Vector2(0.5f, 0f);
-            str.anchoredPosition = new Vector2(0f, 88f);
-            str.sizeDelta = new Vector2(0f, 52f);
+            str.anchoredPosition = new Vector2(0f, 84f);
+            str.sizeDelta = new Vector2(0f, 60f);
             var startBtn = startGo.AddComponent<Button>();
             startBody.raycastTarget = true;
             startBtn.targetGraphic = startBody;
             startBtn.interactable = true;
             startGo.AddComponent<UIButtonJuice>();
             startBtn.onClick.AddListener(StartNewGameFromTitle);
-            var stTxt = UIStyleKit.CreateText("Txt", startGo.transform, 20, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-            stTxt.text = "새 배달 사업 시작";
+            var stTxt = UIStyleKit.CreateText("Txt", startGo.transform, 24, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            stTxt.text = "▶  START";
             UIStyleKit.StretchFull(stTxt.GetComponent<RectTransform>());
 
             // 빠른 체험 모드 토글

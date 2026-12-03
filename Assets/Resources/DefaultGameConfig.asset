@@ -12,21 +12,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 259a96e579120e74ebdea40a2018121e, type: 3}
   m_Name: DefaultGameConfig
   m_EditorClassIdentifier: Assembly-CSharp::OneSecondDelivery.Core.GameConfig
-  groundColor: {r: 0.549, g: 0.753, b: 0.518, a: 1}
-  roadColor: {r: 0.212, g: 0.255, b: 0.322, a: 1}
-  roadMarkingColor: {r: 0.969, g: 0.788, b: 0.282, a: 1}
-  parkColor: {r: 0.388, g: 0.722, b: 0.424, a: 1}
-  waterColor: {r: 0.184, g: 0.612, b: 0.878, a: 1}
-  shallowWaterColor: {r: 0.435, g: 0.792, b: 0.953, a: 1}
+  groundColor: {r: 0.722, g: 0.753, b: 0.718, a: 1}
+  roadColor: {r: 0.224, g: 0.247, b: 0.286, a: 1}
+  roadMarkingColor: {r: 0.961, g: 0.784, b: 0.255, a: 1}
+  parkColor: {r: 0.412, g: 0.694, b: 0.435, a: 1}
+  waterColor: {r: 0.216, g: 0.592, b: 0.835, a: 1}
+  shallowWaterColor: {r: 0.455, g: 0.773, b: 0.922, a: 1}
   mountainColor: {r: 0.494, g: 0.616, b: 0.569, a: 1}
   continentColor: {r: 0.898, g: 0.855, b: 0.757, a: 1}
   buildingColors:
-  - {r: 0.910, g: 0.553, b: 0.447, a: 1}
-  - {r: 0.451, g: 0.702, b: 0.902, a: 1}
-  - {r: 0.949, g: 0.788, b: 0.420, a: 1}
-  - {r: 0.471, g: 0.780, b: 0.647, a: 1}
-  - {r: 0.725, g: 0.580, b: 0.859, a: 1}
-  - {r: 0.941, g: 0.651, b: 0.471, a: 1}
+  - {r: 0.820, g: 0.745, b: 0.659, a: 1}
+  - {r: 0.690, g: 0.753, b: 0.812, a: 1}
+  - {r: 0.761, g: 0.478, b: 0.404, a: 1}
+  - {r: 0.769, g: 0.776, b: 0.796, a: 1}
+  - {r: 0.859, g: 0.812, b: 0.718, a: 1}
+  - {r: 0.576, g: 0.659, b: 0.733, a: 1}
   darkGroundColor: {r: 0.050980393, g: 0.07450981, b: 0.12941177, a: 1}
   darkRoadColor: {r: 0.101960786, g: 0.14117648, b: 0.21960784, a: 1}
   darkRoadMarkingColor: {r: 0.16862746, g: 0.23921569, b: 0.36862746, a: 1}

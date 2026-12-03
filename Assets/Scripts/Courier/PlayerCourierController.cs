@@ -47,6 +47,7 @@ namespace OneSecondDelivery.Courier
         private float _stepDustTimer;
 
         private DestinationNode _targetDestination;
+        private ShopNode _baeminPickupShop;
         private int _carriedParcels;
         private int _inFlightParcels;
         private float _pickupCooldown;
@@ -135,6 +136,10 @@ namespace OneSecondDelivery.Courier
             {
                 _riderRoot.gameObject.SetActive(visible);
             }
+            if (_overheadBadge != null && _overheadBadge.gameObject.activeSelf != visible)
+            {
+                _overheadBadge.gameObject.SetActive(visible);
+            }
             if (_coinsRoot != null && _coinsRoot.gameObject.activeSelf != visible)
             {
                 _coinsRoot.gameObject.SetActive(visible);
@@ -148,6 +153,7 @@ namespace OneSecondDelivery.Courier
         private void HandleGameReset()
         {
             ClearTargetDestination();
+            _baeminPickupShop = null;
             _carriedParcels = 0;
             _inFlightParcels = 0;
             _manualCombo = 0;
@@ -272,6 +278,7 @@ namespace OneSecondDelivery.Courier
                 float padZ = b.extents.z + 2.5f;
                 nextPos.x = Mathf.Clamp(nextPos.x, -padX, padX);
                 nextPos.z = Mathf.Clamp(nextPos.z, -padZ, padZ);
+                nextPos = ResolveObstacleCollision(nextPos, 0.62f);
                 nextPos.y = 0f;
                 _riderRoot.position = nextPos;
 
@@ -289,6 +296,65 @@ namespace OneSecondDelivery.Courier
             {
                 ResetIdlePose(dt);
             }
+        }
+
+        public void AssignBaeminOrder(BaeminConnectController.DispatchOffer offer)
+        {
+            if (offer == null) return;
+            ClearTargetDestination();
+            _baeminPickupShop = offer.Shop;
+            _targetDestination = offer.Destination;
+            if (_carriedParcels > 0 && _targetDestination != null)
+            {
+                _baeminPickupShop = null;
+                _targetDestination.SetPlayerTarget(true);
+                BaeminConnectController.Instance?.NotifyActiveOrderPickedUp();
+            }
+        }
+
+        private Vector3 ResolveObstacleCollision(Vector3 pos, float radius)
+        {
+            if (_map == null || _map.SolidObstacles == null) return pos;
+            IReadOnlyList<Rect> obstacles = _map.SolidObstacles;
+            float rSqr = radius * radius;
+
+            for (int iter = 0; iter < 2; iter++)
+            {
+                for (int i = 0; i < obstacles.Count; i++)
+                {
+                    Rect rect = obstacles[i];
+                    float closestX = Mathf.Clamp(pos.x, rect.xMin, rect.xMax);
+                    float closestZ = Mathf.Clamp(pos.z, rect.yMin, rect.yMax);
+                    float dx = pos.x - closestX;
+                    float dz = pos.z - closestZ;
+                    float distSqr = dx * dx + dz * dz;
+
+                    if (distSqr < rSqr)
+                    {
+                        if (distSqr > 0.00001f)
+                        {
+                            float dist = Mathf.Sqrt(distSqr);
+                            float push = radius - dist;
+                            pos.x += (dx / dist) * push;
+                            pos.z += (dz / dist) * push;
+                        }
+                        else
+                        {
+                            // 완전히 내부로 들어간 경우 가장 가까운 바깥 면으로 밀어냄
+                            float left = Mathf.Abs(pos.x - rect.xMin);
+                            float right = Mathf.Abs(rect.xMax - pos.x);
+                            float bottom = Mathf.Abs(pos.z - rect.yMin);
+                            float top = Mathf.Abs(rect.yMax - pos.z);
+                            float min = Mathf.Min(Mathf.Min(left, right), Mathf.Min(bottom, top));
+                            if (min == left) pos.x = rect.xMin - radius;
+                            else if (min == right) pos.x = rect.xMax + radius;
+                            else if (min == bottom) pos.z = rect.yMin - radius;
+                            else pos.z = rect.yMax + radius;
+                        }
+                    }
+                }
+            }
+            return pos;
         }
 
         private void UpdateShopPickup()
@@ -321,6 +387,11 @@ namespace OneSecondDelivery.Courier
                             _inFlightParcels = Mathf.Max(0, _inFlightParcels - 1);
                             _carriedParcels++;
                             RefreshCarriedVisuals();
+                            if (_baeminPickupShop != null && pickedShop == _baeminPickupShop)
+                            {
+                                _baeminPickupShop = null;
+                                BaeminConnectController.Instance?.NotifyActiveOrderPickedUp();
+                            }
                             EnsureTargetDestination(pickedShop);
                         }))
                     {
@@ -398,6 +469,18 @@ namespace OneSecondDelivery.Courier
             FeverAndRushManager.Instance?.AddFeverCharge(12f + deliveredCount * 2.5f);
             VfxParticleManager.Instance?.PlayDeliveryBurst(popupPos, new Color(1f, 0.84f, 0.20f), 1.15f, big: true);
             CameraRigController.Instance?.AddShake(0.14f, 0.16f);
+
+            if (BaeminConnectController.Instance != null)
+            {
+                if (BaeminConnectController.Instance.ActiveOrder != null)
+                {
+                    BaeminConnectController.Instance.NotifyActiveOrderDelivered();
+                }
+                else
+                {
+                    BaeminConnectController.Instance.RegisterMissionDelivery();
+                }
+            }
 
             string comboTag = _manualCombo >= 2 ? $" ({_manualCombo}연속 콤보!)" : "";
             FloatingTextManager.Instance?.ShowCustomText(
@@ -544,7 +627,8 @@ namespace OneSecondDelivery.Courier
 
             if (_overheadBadge != null)
             {
-                // 라이더가 회전해도 머리 위 뱃지는 항상 카메라 정면을 수평으로 바라보도록 고정
+                // 라이더가 회전해도 머리 위 "나" 뱃지는 항상 카메라 정면을 수평으로 바라보도록 위치/회전 고정
+                _overheadBadge.position = _riderRoot.position + new Vector3(0f, 3.65f, 0f);
                 _overheadBadge.rotation = Quaternion.Euler(48f, 0f, 0f);
             }
 
@@ -561,13 +645,15 @@ namespace OneSecondDelivery.Courier
 
             if (_guideLine != null)
             {
-                bool showGuide = _targetDestination != null && _carriedParcels > 0;
+                bool showDeliveryGuide = _targetDestination != null && _carriedParcels > 0;
+                bool showPickupGuide = !showDeliveryGuide && _baeminPickupShop != null;
+                bool showGuide = showDeliveryGuide || showPickupGuide;
                 _guideLine.enabled = showGuide;
                 if (showGuide)
                 {
                     _guideLine.positionCount = 2;
                     Vector3 a = _riderRoot.position + Vector3.up * 0.16f;
-                    Vector3 b = _targetDestination.VisualCenter + Vector3.up * 0.16f;
+                    Vector3 b = (showDeliveryGuide ? _targetDestination.VisualCenter : _baeminPickupShop.RoadAnchorPosition) + Vector3.up * 0.16f;
                     _guideLine.SetPosition(0, a);
                     _guideLine.SetPosition(1, b);
                 }
@@ -693,24 +779,24 @@ namespace OneSecondDelivery.Courier
             _guideLine.endColor = new Color(1f, 0.86f, 0.20f, 0.96f);
             _guideLine.enabled = false;
 
-            // 머리 위 "나 (WASD)" 고해상도 뱃지
+            // 머리 위 "나" 고해상도 뱃지 (회전하지 않는 transform 자식으로 부착해 항상 수평 유지)
             var tagCanvasGo = new GameObject("PlayerOverheadBadge");
-            tagCanvasGo.transform.SetParent(_riderRoot, false);
-            tagCanvasGo.transform.localPosition = new Vector3(0f, 3.05f, 0f);
+            tagCanvasGo.transform.SetParent(transform, false);
+            tagCanvasGo.transform.position = _riderRoot.position + new Vector3(0f, 3.65f, 0f);
             tagCanvasGo.transform.rotation = Quaternion.Euler(48f, 0f, 0f);
-            tagCanvasGo.transform.localScale = Vector3.one * 0.0085f;
+            tagCanvasGo.transform.localScale = Vector3.one * 0.011f;
             _overheadBadge = tagCanvasGo.transform;
             var canvas = tagCanvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 14;
-            canvas.GetComponent<RectTransform>().sizeDelta = new Vector2(220f, 64f);
+            canvas.GetComponent<RectTransform>().sizeDelta = new Vector2(116f, 58f);
 
             var bgGo = new GameObject("Bg");
             bgGo.transform.SetParent(tagCanvasGo.transform, false);
             var bgImg = bgGo.AddComponent<Image>();
             bgImg.sprite = ProceduralVisuals.CreateRoundedSprite(96, 64, 24);
             bgImg.type = Image.Type.Sliced;
-            bgImg.color = new Color(1f, 0.76f, 0.12f, 0.96f);
+            bgImg.color = new Color(1f, 0.78f, 0.14f, 0.98f);
             var bgRect = bgGo.GetComponent<RectTransform>();
             bgRect.anchorMin = Vector2.zero;
             bgRect.anchorMax = Vector2.one;
@@ -720,12 +806,12 @@ namespace OneSecondDelivery.Courier
             var txtGo = new GameObject("Label");
             txtGo.transform.SetParent(bgGo.transform, false);
             var txt = txtGo.AddComponent<Text>();
-            txt.font = ProceduralVisuals.GetUIFont(34);
-            txt.fontSize = 34;
+            txt.font = ProceduralVisuals.GetUIFont(36);
+            txt.fontSize = 36;
             txt.fontStyle = FontStyle.Bold;
             txt.alignment = TextAnchor.MiddleCenter;
             txt.color = new Color(0.08f, 0.10f, 0.15f, 1f);
-            txt.text = "나 (WASD)";
+            txt.text = "나";
             var txtRect = txtGo.GetComponent<RectTransform>();
             txtRect.anchorMin = Vector2.zero;
             txtRect.anchorMax = Vector2.one;

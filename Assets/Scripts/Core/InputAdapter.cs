@@ -138,6 +138,8 @@ namespace OneSecondDelivery.Core
                 KeyCode.G => kb.gKey.wasPressedThisFrame,
                 KeyCode.M => kb.mKey.wasPressedThisFrame,
                 KeyCode.F => kb.fKey.wasPressedThisFrame,
+                KeyCode.E => kb.eKey.wasPressedThisFrame,
+                KeyCode.X => kb.xKey.wasPressedThisFrame,
                 KeyCode.LeftShift => kb.leftShiftKey.wasPressedThisFrame,
                 KeyCode.RightShift => kb.rightShiftKey.wasPressedThisFrame,
                 KeyCode.Return => kb.enterKey.wasPressedThisFrame,

@@ -13,6 +13,8 @@ namespace OneSecondDelivery.Map
     {
         private readonly List<ShopNode> _shops = new List<ShopNode>();
         private readonly List<DestinationNode> _destinations = new List<DestinationNode>();
+        private readonly List<Rect> _solidObstacles = new List<Rect>();
+        private readonly List<Rect> _sidewalkLoops = new List<Rect>();
 
         private Transform _mapRoot;
         private GameObject _detailVisualsRoot;
@@ -23,6 +25,8 @@ namespace OneSecondDelivery.Map
         public RoadGraph Graph { get; private set; }
         public IReadOnlyList<ShopNode> Shops => _shops;
         public IReadOnlyList<DestinationNode> Destinations => _destinations;
+        public IReadOnlyList<Rect> SolidObstacles => _solidObstacles;
+        public IReadOnlyList<Rect> SidewalkLoops => _sidewalkLoops;
         public ObjectPool<ParcelBox> ParcelPool { get; private set; }
         public Bounds MapBounds { get; private set; }
 
@@ -32,6 +36,8 @@ namespace OneSecondDelivery.Map
 
             _shops.Clear();
             _destinations.Clear();
+            _solidObstacles.Clear();
+            _sidewalkLoops.Clear();
             Graph = new RoadGraph();
 
             _mapRoot = new GameObject("NeighborhoodMapRoot").transform;
@@ -293,6 +299,7 @@ namespace OneSecondDelivery.Map
             Vector3 stackOrigin = new Vector3(buildingCenter.x + 1.25f, 0f, buildingCenter.z - 0.25f);
 
             reservedZones.Add(new Rect(blockRect.xMin, blockRect.yMin, blockRect.width, 3.2f));
+            _solidObstacles.Add(new Rect(buildingCenter.x - 1.18f, buildingCenter.z - 1.02f, 2.36f, 2.04f));
 
             var shopGo = new GameObject($"Shop_{shopName}");
             shopGo.transform.SetParent(_detailVisualsRoot.transform, false);
@@ -600,8 +607,12 @@ namespace OneSecondDelivery.Map
             var buildingsRoot = new GameObject("CityBuildings").transform;
             buildingsRoot.SetParent(_detailVisualsRoot.transform, false);
 
-            Material lampMat = ProceduralVisuals.CreateLitMaterial(new Color(0.95f, 0.92f, 0.82f, 1f), 0.25f, true, MaterialThemeGroup.StreetLamp);
-            Material treeMat = ProceduralVisuals.CreateLitMaterial(new Color(0.32f, 0.68f, 0.42f, 1f), 0.12f, true, MaterialThemeGroup.Park);
+            Material lampMat = ProceduralVisuals.CreateLitMaterial(new Color(0.28f, 0.42f, 0.56f, 1f), 0.55f, true, MaterialThemeGroup.StreetLamp);
+            Material warmWinMat = ProceduralVisuals.CreateLitMaterial(new Color(0.96f, 0.92f, 0.78f, 1f), 0.35f, true);
+            Material sidewalkMat = ProceduralVisuals.CreateLitMaterial(new Color(0.76f, 0.77f, 0.78f, 1f), 0.08f, true);
+            Material concreteRoofMat = ProceduralVisuals.CreateLitMaterial(new Color(0.56f, 0.58f, 0.61f, 1f), 0.10f, true);
+            Material hvacMat = ProceduralVisuals.CreateLitMaterial(new Color(0.42f, 0.45f, 0.49f, 1f), 0.22f, true);
+            Material treeMat = ProceduralVisuals.CreateLitMaterial(new Color(0.26f, 0.62f, 0.36f, 1f), 0.12f, true, MaterialThemeGroup.Park);
 
             for (int c = 0; c < cols - 1; c++)
             {
@@ -609,11 +620,23 @@ namespace OneSecondDelivery.Map
                 {
                     Rect blockRect = GetBuildableBlockRect(c, r, xCoords, zCoords, mainCol, mainRow, config);
 
+                    // 보행자 산책용 보도(인도) 테두리 등록
+                    _sidewalkLoops.Add(new Rect(blockRect.xMin - 0.15f, blockRect.yMin - 0.15f, blockRect.width + 0.30f, blockRect.height + 0.30f));
+
                     if ((c == 0 && r == 0) || (c == cols - 2 && r == rows - 2) || (c == 1 && r == rows - 2) || (c == cols - 2 && r == 1))
                     {
                         CreateParkBlock(buildingsRoot, blockRect, config, rng);
                         continue;
                     }
+
+                    // 네이버 지도 3D 스타일 블록 인도(보도블록 베이스)
+                    var sidewalk = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    sidewalk.name = $"Sidewalk_{c}_{r}";
+                    sidewalk.transform.SetParent(buildingsRoot, false);
+                    sidewalk.transform.position = new Vector3(blockRect.center.x, 0.032f, blockRect.center.y);
+                    sidewalk.transform.localScale = new Vector3(blockRect.width + 0.35f, 0.064f, blockRect.height + 0.35f);
+                    Destroy(sidewalk.GetComponent<Collider>());
+                    sidewalk.GetComponent<MeshRenderer>().sharedMaterial = sidewalkMat;
 
                     // 고밀도 미니어처 블록 (3~4 x 2~3)
                     int subCols = rng.Next(3, 5);
@@ -629,65 +652,82 @@ namespace OneSecondDelivery.Map
                             float cz = blockRect.yMin + (sr + 0.5f) * subD;
 
                             if (IsPointInsideAnyRect(new Vector2(cx, cz), reservedZones)) continue;
-                            if (rng.NextDouble() < 0.08) continue;
+                            if (rng.NextDouble() < 0.10) continue;
 
-                            float w = subW * (float)(0.62 + rng.NextDouble() * 0.18);
-                            float d = subD * (float)(0.60 + rng.NextDouble() * 0.18);
+                            float w = subW * (float)(0.64 + rng.NextDouble() * 0.18);
+                            float d = subD * (float)(0.62 + rng.NextDouble() * 0.18);
                             float h = Mathf.Lerp(config.minBuildingHeight, config.maxBuildingHeight, (float)rng.NextDouble());
+
+                            // 건물 충돌 박스 등록 (라이더가 건물을 통과하지 못하게)
+                            _solidObstacles.Add(new Rect(cx - w * 0.5f, cz - d * 0.5f, w, d));
 
                             int colorIdx = rng.Next(config.buildingColors.Length);
                             MaterialThemeGroup grp = (MaterialThemeGroup)((int)MaterialThemeGroup.Building0 + (colorIdx % 4));
-                            Material bMat = ProceduralVisuals.CreateLitMaterial(config.buildingColors[colorIdx], 0.10f, true, grp);
+                            Material bMat = ProceduralVisuals.CreateLitMaterial(config.buildingColors[colorIdx], 0.14f, true, grp);
 
                             var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
                             box.name = $"Bldg_{c}_{r}_{sc}_{sr}";
                             box.transform.SetParent(buildingsRoot, false);
-                            box.transform.position = new Vector3(cx, h * 0.5f, cz);
+                            box.transform.position = new Vector3(cx, h * 0.5f + 0.05f, cz);
                             box.transform.localScale = new Vector3(w, h, d);
                             Destroy(box.GetComponent<Collider>());
                             box.GetComponent<MeshRenderer>().sharedMaterial = bMat;
 
-                            // L자형 윙 추가 (30%)
-                            if (rng.NextDouble() < 0.30)
+                            // 1층 상가/필로티 어두운 베이스 라인 (리얼 건축물 느낌)
+                            var podium = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            podium.name = "GroundFloor";
+                            podium.transform.SetParent(buildingsRoot, false);
+                            podium.transform.position = new Vector3(cx, 0.24f, cz);
+                            podium.transform.localScale = new Vector3(w + 0.04f, 0.38f, d + 0.04f);
+                            Destroy(podium.GetComponent<Collider>());
+                            podium.GetComponent<MeshRenderer>().sharedMaterial = hvacMat;
+
+                            // 옥상 파라펫 테두리 + 콘크리트 평지붕 (네이버 지도 3D 건물 느낌)
+                            var parapet = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            parapet.name = "RoofParapet";
+                            parapet.transform.SetParent(buildingsRoot, false);
+                            parapet.transform.position = new Vector3(cx, h + 0.11f, cz);
+                            parapet.transform.localScale = new Vector3(w + 0.08f, 0.14f, d + 0.08f);
+                            Destroy(parapet.GetComponent<Collider>());
+                            parapet.GetComponent<MeshRenderer>().sharedMaterial = bMat;
+
+                            var roofSlab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            roofSlab.name = "RoofSlab";
+                            roofSlab.transform.SetParent(buildingsRoot, false);
+                            roofSlab.transform.position = new Vector3(cx, h + 0.15f, cz);
+                            roofSlab.transform.localScale = new Vector3(w * 0.86f, 0.08f, d * 0.86f);
+                            Destroy(roofSlab.GetComponent<Collider>());
+                            roofSlab.GetComponent<MeshRenderer>().sharedMaterial = concreteRoofMat;
+
+                            // 옥상 설비(옥탑방/실외기/물탱크, 55%)
+                            if (rng.NextDouble() < 0.55)
                             {
-                                float wh = h * 0.65f;
-                                var wing = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                                wing.name = "Wing";
-                                wing.transform.SetParent(buildingsRoot, false);
-                                wing.transform.position = new Vector3(cx + w * 0.22f, wh * 0.5f, cz - d * 0.18f);
-                                wing.transform.localScale = new Vector3(w * 0.55f, wh, d * 0.55f);
-                                Destroy(wing.GetComponent<Collider>());
-                                wing.GetComponent<MeshRenderer>().sharedMaterial = bMat;
+                                float unitW = w * 0.34f;
+                                float unitD = d * 0.32f;
+                                float unitH = 0.28f + (float)rng.NextDouble() * 0.22f;
+                                var hvac = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                                hvac.name = "RooftopUnit";
+                                hvac.transform.SetParent(buildingsRoot, false);
+                                hvac.transform.position = new Vector3(cx + w * 0.15f, h + 0.19f + unitH * 0.5f, cz - d * 0.12f);
+                                hvac.transform.localScale = new Vector3(unitW, unitH, unitD);
+                                Destroy(hvac.GetComponent<Collider>());
+                                hvac.GetComponent<MeshRenderer>().sharedMaterial = hvacMat;
                             }
 
-                            // 진한 대비 컬러 지붕 캡 (모든 건물에 적용해 디오라마 입체감 강화)
-                            Color[] roofColors =
+                            // 층별 다중 유리창 띠 (실제 빌딩/오피스텔 느낌)
+                            int floors = Mathf.Clamp(Mathf.FloorToInt(h / 0.72f), 1, 4);
+                            Material winMat = (colorIdx % 2 == 0) ? lampMat : warmWinMat;
+                            for (int fl = 1; fl <= floors; fl++)
                             {
-                                new Color(0.76f, 0.32f, 0.26f), // 테라코타 지붕
-                                new Color(0.24f, 0.38f, 0.56f), // 슬레이트 블루 지붕
-                                new Color(0.26f, 0.54f, 0.44f), // 틸 그린 지붕
-                                new Color(0.56f, 0.34f, 0.48f), // 플럼 지붕
-                                new Color(0.84f, 0.56f, 0.22f)  // 오커 지붕
-                            };
-                            Color roofCol = roofColors[(c + r + colorIdx) % roofColors.Length];
-                            var roofCap = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                            roofCap.name = "RoofCap";
-                            roofCap.transform.SetParent(buildingsRoot, false);
-                            roofCap.transform.position = new Vector3(cx, h + 0.11f, cz);
-                            roofCap.transform.localScale = new Vector3(w + 0.12f, 0.22f, d + 0.12f);
-                            Destroy(roofCap.GetComponent<Collider>());
-                            roofCap.GetComponent<MeshRenderer>().sharedMaterial = ProceduralVisuals.CreateLitMaterial(roofCol, 0.16f, true);
-
-                            // 은은한 창문 띠 (따뜻한 유리창)
-                            if (h > 1.25f)
-                            {
+                                float wy = 0.25f + fl * (h / (floors + 0.65f));
+                                if (wy >= h - 0.15f) break;
                                 var band = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                                band.name = "WindowBand";
+                                band.name = $"WindowFloor_{fl}";
                                 band.transform.SetParent(buildingsRoot, false);
-                                band.transform.position = new Vector3(cx, h * 0.58f, cz);
-                                band.transform.localScale = new Vector3(w + 0.04f, 0.18f, d + 0.04f);
+                                band.transform.position = new Vector3(cx, wy, cz);
+                                band.transform.localScale = new Vector3(w + 0.03f, 0.19f, d + 0.03f);
                                 Destroy(band.GetComponent<Collider>());
-                                band.GetComponent<MeshRenderer>().sharedMaterial = lampMat;
+                                band.GetComponent<MeshRenderer>().sharedMaterial = winMat;
                             }
                         }
                     }
