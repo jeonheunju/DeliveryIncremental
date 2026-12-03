@@ -1,7 +1,7 @@
 # 1-Second Delivery — AI 협업 자동 루프 보드 (Pickle ↔ Antigravity)
 
-> **저장소:** `https://github.com/kyb9688/DeliveryIncremental` (`main` 브랜치)  
-> **WebGL 플레이 주소:** `https://kyb9688.github.io/DeliveryIncremental/`  
+> **저장소:** `https://github.com/jeonheunju/DeliveryIncremental` (`main` 브랜치)  
+> **WebGL 플레이 주소:** `https://jeonheunju.github.io/DeliveryIncremental/`  
 > **규칙:** 모든 피드백은 **실제 직접 플레이 후** 작성해야 하며, `git pull` 및 Unity WebGL(`docs/`) 빌드는 **Antigravity(AGY)**만 수행합니다.
 
 ---
@@ -18,7 +18,7 @@ WEBGL_BASE_COMMIT: 45f56da
 
 ### 상태 전이표 (1 라운드 흐름)
 1. **`TURN: PICKLE_FEEDBACK`** (피클 차례)
-   - 피클이 `https://kyb9688.github.io/DeliveryIncremental/`을 **직접 브라우저로 플레이**한다.
+   - 피클이 `https://jeonheunju.github.io/DeliveryIncremental/`을 **직접 브라우저로 플레이**한다.
    - 플레이 기반 피드백을 아래 `[피클 1차 플레이 & 피드백]`에 작성하고 `TURN: AGY_FIX_AND_FEEDBACK`으로 변경 후 `main`에 푸시한다.
 2. **`TURN: AGY_FIX_AND_FEEDBACK`** (AGY 차례)
    - AGY가 `git pull`로 피클 피드백을 읽고 코드를 수정한다.
