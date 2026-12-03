@@ -72,12 +72,13 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/docs.loader.js";
+      var buildVer = "0.1.0_" + Date.now();
+      var loaderUrl = buildUrl + "/docs.loader.js?v=" + encodeURIComponent(buildVer);
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/docs.data",
-        frameworkUrl: buildUrl + "/docs.framework.js",
-        codeUrl: buildUrl + "/docs.wasm",
+        dataUrl: buildUrl + "/docs.data?v=" + encodeURIComponent(buildVer),
+        frameworkUrl: buildUrl + "/docs.framework.js?v=" + encodeURIComponent(buildVer),
+        codeUrl: buildUrl + "/docs.wasm?v=" + encodeURIComponent(buildVer),
         streamingAssetsUrl: "StreamingAssets",
         fullscreenElementID: "unity-fullscreen-container",
         companyName: "DefaultCompany",
