@@ -30,6 +30,8 @@ namespace OneSecondDelivery.Courier
 
         private readonly List<GameObject> _carriedMiniBoxes = new List<GameObject>();
         private readonly List<StreetCoin> _streetCoins = new List<StreetCoin>();
+        private readonly List<Vector3> _boostPads = new List<Vector3>();
+        private float _boostPadCooldown;
 
         private GameConfig _config;
         private NeighborhoodMapGenerator _map;
@@ -95,6 +97,7 @@ namespace OneSecondDelivery.Courier
 
             BuildPlayerRider();
             BuildCoinsRoot();
+            BuildRoadBoostPads();
             ResetPlayerPosition();
 
             if (GameManager.Instance != null)
@@ -222,6 +225,7 @@ namespace OneSecondDelivery.Courier
             if (_coinBoostRemaining > 0f) _coinBoostRemaining = Mathf.Max(0f, _coinBoostRemaining - dt);
             if (_pickupCooldown > 0f) _pickupCooldown = Mathf.Max(0f, _pickupCooldown - dt);
             if (_carHonkCooldown > 0f) _carHonkCooldown = Mathf.Max(0f, _carHonkCooldown - dt);
+            if (_boostPadCooldown > 0f) _boostPadCooldown = Mathf.Max(0f, _boostPadCooldown - dt);
 
             if (_manualComboTimer > 0f)
             {
@@ -242,34 +246,36 @@ namespace OneSecondDelivery.Courier
             Vector2 axis = InputAdapter.GetPanAxis();
             HasInputThisFrame = axis.sqrMagnitude > 0.001f;
 
-            // Shift: 터보 대시!
+            // Shift: 제어 가능한 쾌속 터보 부스트!
             bool shiftPressed = InputAdapter.GetKeyDown(KeyCode.LeftShift) || InputAdapter.GetKeyDown(KeyCode.RightShift);
             if (shiftPressed && _dashCooldown <= 0f)
             {
-                _dashRemaining = 0.55f;
-                _dashCooldown = 1.80f;
-                VfxParticleManager.Instance?.PlayDeliveryBurst(_riderRoot.position, new Color(0.32f, 0.96f, 1f), 0.9f, big: false);
+                _dashRemaining = 0.65f;
+                _dashCooldown = 1.60f;
+                VfxParticleManager.Instance?.PlayDeliveryBurst(_riderRoot.position, new Color(0.32f, 0.96f, 1f), 0.85f, big: false);
                 ProceduralAudioManager.Instance?.PlaySweepPop();
                 FloatingTextManager.Instance?.ShowCustomText(
-                    _riderRoot.position + Vector3.up * 1.9f,
-                    "TURBO DASH!",
+                    _riderRoot.position + Vector3.up * 1.8f,
+                    "BOOST!",
                     new Color(0.35f, 0.98f, 1f, 1f),
                     1.15f);
             }
 
-            float baseSpeed = Mathf.Max(8.4f, GameManager.Instance.CurrentNeighborhoodMoveSpeed * 1.85f);
+            // 컨트롤하기 딱 좋은 리듬감 있는 속도 (건물/차량 회피가 쾌적하도록)
+            float upgradeSpeed = GameManager.Instance != null ? GameManager.Instance.CurrentNeighborhoodMoveSpeed : 3.8f;
+            float baseSpeed = Mathf.Clamp(4.6f + (upgradeSpeed - 3.8f) * 0.45f, 4.6f, 7.2f);
             float feverMult = (FeverAndRushManager.Instance != null && FeverAndRushManager.Instance.IsFeverActive)
-                ? _config.feverSpeedMultiplier
+                ? 1.25f
                 : 1f;
-            float dashMult = _dashRemaining > 0f ? 2.35f : 1f;
-            float coinMult = _coinBoostRemaining > 0f ? 1.50f : 1f;
+            float dashMult = _dashRemaining > 0f ? 1.58f : 1f;
+            float coinMult = _coinBoostRemaining > 0f ? 1.32f : 1f;
             float targetSpeed = baseSpeed * feverMult * dashMult * coinMult;
 
             Vector3 desiredVel = HasInputThisFrame
                 ? new Vector3(axis.x, 0f, axis.y).normalized * targetSpeed
                 : Vector3.zero;
 
-            float accel = HasInputThisFrame ? 18f : 14f;
+            float accel = HasInputThisFrame ? 11f : 13f;
             _currentVelocity = Vector3.Lerp(_currentVelocity, desiredVel, Mathf.Clamp01(dt * accel));
 
             if (_currentVelocity.sqrMagnitude > 0.01f)
@@ -280,23 +286,48 @@ namespace OneSecondDelivery.Courier
                 float padZ = b.extents.z + 2.5f;
                 nextPos.x = Mathf.Clamp(nextPos.x, -padX, padX);
                 nextPos.z = Mathf.Clamp(nextPos.z, -padZ, padZ);
-                nextPos = ResolveObstacleCollision(nextPos, 0.62f);
+                nextPos = ResolveObstacleCollision(nextPos, 0.45f);
 
-                // 도로 위 자동차와 스치면 경적 + 살짝 튕겨남 (리얼 주행감)
+                // 도로 위 자동차와 스치면 경적 + 음식 온도 -15% 감소! (차량 회피 긴장감)
                 if (TrafficAndPedestrianManager.Instance != null &&
-                    TrafficAndPedestrianManager.Instance.TryGetCollidingCar(nextPos, 1.15f, out Vector3 pushDir))
+                    TrafficAndPedestrianManager.Instance.TryGetCollidingCar(nextPos, 1.05f, out Vector3 pushDir))
                 {
-                    nextPos = ResolveObstacleCollision(nextPos + pushDir * 0.55f, 0.62f);
+                    nextPos = ResolveObstacleCollision(nextPos + pushDir * 0.45f, 0.45f);
                     if (_carHonkCooldown <= 0f)
                     {
                         _carHonkCooldown = 1.6f;
                         ProceduralAudioManager.Instance?.PlayTruckHorn();
-                        CameraRigController.Instance?.AddShake(0.12f, 0.14f);
+                        CameraRigController.Instance?.AddShake(0.14f, 0.16f);
+                        bool spilled = BaeminConnectController.Instance != null && BaeminConnectController.Instance.ApplyCollisionTempPenalty(15f);
                         FloatingTextManager.Instance?.ShowCustomText(
                             nextPos + Vector3.up * 2.0f,
-                            "빵빵! 차 조심!",
-                            new Color(1f, 0.45f, 0.25f, 1f),
-                            1.15f);
+                            spilled ? "빵빵! 음식 흔들림 (-15°C!)" : "빵빵! 차 조심!",
+                            new Color(1f, 0.36f, 0.22f, 1f),
+                            1.22f);
+                    }
+                }
+
+                // 도로 위 부스트 패드 통과 시 쾌속 가속 + 보온 보너스!
+                if (_boostPadCooldown <= 0f)
+                {
+                    for (int bp = 0; bp < _boostPads.Count; bp++)
+                    {
+                        Vector3 d = _boostPads[bp] - nextPos;
+                        d.y = 0f;
+                        if (d.sqrMagnitude <= 1.85f * 1.85f)
+                        {
+                            _boostPadCooldown = 1.2f;
+                            _coinBoostRemaining = Mathf.Max(_coinBoostRemaining, 2.2f);
+                            BaeminConnectController.Instance?.AddTemperatureBonus(8f);
+                            ProceduralAudioManager.Instance?.PlaySweepPop();
+                            VfxParticleManager.Instance?.PlayDeliveryBurst(_boostPads[bp], new Color(0.20f, 0.96f, 0.86f), 0.9f, big: false);
+                            FloatingTextManager.Instance?.ShowCustomText(
+                                nextPos + Vector3.up * 1.9f,
+                                "⚡ SPEED PAD! (보온 +8°C)",
+                                new Color(0.22f, 0.98f, 0.88f, 1f),
+                                1.15f);
+                            break;
+                        }
                     }
                 }
 
@@ -800,44 +831,33 @@ namespace OneSecondDelivery.Courier
             _guideLine.endColor = new Color(1f, 0.86f, 0.20f, 0.96f);
             _guideLine.enabled = false;
 
-            // 머리 위 "나" 고해상도 뱃지 (회전하지 않는 transform 자식으로 부착해 항상 수평 유지)
-            var tagCanvasGo = new GameObject("PlayerOverheadBadge");
-            tagCanvasGo.transform.SetParent(transform, false);
-            tagCanvasGo.transform.position = _riderRoot.position + new Vector3(0f, 2.35f, -0.35f);
-            tagCanvasGo.transform.rotation = Quaternion.Euler(48f, 0f, 0f);
-            tagCanvasGo.transform.localScale = Vector3.one * 0.011f;
-            _overheadBadge = tagCanvasGo.transform;
-            var canvas = tagCanvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 14;
-            canvas.GetComponent<RectTransform>().sizeDelta = new Vector2(116f, 58f);
+            // 떠다니던 "나" 뱃지 대신 캐릭터 바로 위 황금 다이아몬드 포인터로 깔끔하게 표시
+            _overheadBadge = null;
+        }
 
-            var bgGo = new GameObject("Bg");
-            bgGo.transform.SetParent(tagCanvasGo.transform, false);
-            var bgImg = bgGo.AddComponent<Image>();
-            bgImg.sprite = ProceduralVisuals.CreateRoundedSprite(96, 64, 24);
-            bgImg.type = Image.Type.Sliced;
-            bgImg.color = new Color(1f, 0.78f, 0.14f, 0.98f);
-            var bgRect = bgGo.GetComponent<RectTransform>();
-            bgRect.anchorMin = Vector2.zero;
-            bgRect.anchorMax = Vector2.one;
-            bgRect.offsetMin = Vector2.zero;
-            bgRect.offsetMax = Vector2.zero;
+        private void BuildRoadBoostPads()
+        {
+            _boostPads.Clear();
+            if (_map == null || _map.Graph == null || _map.Graph.Nodes.Count == 0 || _coinsRoot == null) return;
 
-            var txtGo = new GameObject("Label");
-            txtGo.transform.SetParent(bgGo.transform, false);
-            var txt = txtGo.AddComponent<Text>();
-            txt.font = ProceduralVisuals.GetUIFont(36);
-            txt.fontSize = 36;
-            txt.fontStyle = FontStyle.Bold;
-            txt.alignment = TextAnchor.MiddleCenter;
-            txt.color = new Color(0.08f, 0.10f, 0.15f, 1f);
-            txt.text = "나";
-            var txtRect = txtGo.GetComponent<RectTransform>();
-            txtRect.anchorMin = Vector2.zero;
-            txtRect.anchorMax = Vector2.one;
-            txtRect.offsetMin = Vector2.zero;
-            txtRect.offsetMax = Vector2.zero;
+            var nodes = _map.Graph.Nodes;
+            int step = Mathf.Max(1, nodes.Count / 8);
+            Material padMat = ProceduralVisuals.CreateEmissiveMaterial(new Color(0.14f, 0.92f, 0.84f), new Color(0.10f, 0.96f, 0.86f), 2.0f);
+
+            for (int i = step / 2; i < nodes.Count && _boostPads.Count < 8; i += step)
+            {
+                Vector3 pos = nodes[i].Position;
+                pos.y = 0f;
+                _boostPads.Add(pos);
+
+                var pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                pad.name = $"RoadBoostPad_{_boostPads.Count}";
+                pad.transform.SetParent(_coinsRoot, false);
+                pad.transform.position = new Vector3(pos.x, 0.055f, pos.z);
+                pad.transform.localScale = new Vector3(1.55f, 0.02f, 1.55f);
+                Destroy(pad.GetComponent<Collider>());
+                pad.GetComponent<MeshRenderer>().sharedMaterial = padMat;
+            }
         }
 
         private void BuildCoinsRoot()

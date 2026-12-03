@@ -25,6 +25,7 @@ namespace OneSecondDelivery.Interaction
             public double FeeReward;
             public float OfferTimeRemaining;
             public float OfferDuration;
+            public bool IsUrgentVip;
         }
 
         public static BaeminConnectController Instance { get; private set; }
@@ -65,9 +66,11 @@ namespace OneSecondDelivery.Interaction
         private Text _offerTimerText;
         private Image _offerTimerFill;
 
-        // 진행 중 배달 상태 배너
+        // 진행 중 배달 상태 & 음식 온도 배너
         private GameObject _activeBanner;
         private Text _activeBannerText;
+        private Image _tempBarFill;
+        private float _foodTemp = 100f;
 
         // 시간 내 N건 보너스 미션 카드
         private GameObject _missionCard;
@@ -159,11 +162,32 @@ namespace OneSecondDelivery.Interaction
         {
             if (_activeOrder == null) return;
             _activeOrderPickedUp = true;
+            _foodTemp = 100f;
             if (_activeOrder.Destination != null)
             {
                 _activeOrder.Destination.SetPlayerTarget(true);
             }
+            FloatingTextManager.Instance?.ShowCustomText(
+                PlayerCourierController.Instance != null
+                    ? PlayerCourierController.Instance.PlayerPosition + Vector3.up * 2.1f
+                    : Vector3.up * 2f,
+                "🔥 픽업 완료! 식기 전에 배달하세요!",
+                new Color(1f, 0.72f, 0.20f, 1f),
+                1.25f);
             RefreshUI();
+        }
+
+        public bool ApplyCollisionTempPenalty(float amount)
+        {
+            if (_activeOrder == null || !_activeOrderPickedUp) return false;
+            _foodTemp = Mathf.Max(5f, _foodTemp - amount);
+            return true;
+        }
+
+        public void AddTemperatureBonus(float amount)
+        {
+            if (_activeOrder == null || !_activeOrderPickedUp) return;
+            _foodTemp = Mathf.Min(100f, _foodTemp + amount);
         }
 
         public void NotifyActiveOrderDelivered()
@@ -174,18 +198,47 @@ namespace OneSecondDelivery.Interaction
                 {
                     _activeOrder.Destination.SetPlayerTarget(false);
                 }
-                double fee = _activeOrder.FeeReward;
-                GameManager.Instance?.AddDirectMoney(fee);
+
+                // 음식 온도에 따른 별점 평가 & 칼배달 팁 보너스!
+                double tipMult;
+                string ratingMsg;
+                Color ratingCol;
+                if (_foodTemp >= 72f)
+                {
+                    tipMult = 2.0d;
+                    ratingMsg = "★★★★★ 5.0! 뜨끈뜨끈 최고! (팁 2배!)";
+                    ratingCol = new Color(1f, 0.86f, 0.18f, 1f);
+                    if (PlayerCourierController.Instance != null)
+                        VfxParticleManager.Instance?.PlayGoldenExplosion(PlayerCourierController.Instance.PlayerPosition, 0.9f);
+                    ProceduralAudioManager.Instance?.PlayGoldenFanfare();
+                }
+                else if (_foodTemp >= 42f)
+                {
+                    tipMult = 1.35d;
+                    ratingMsg = "★★★★☆ 4.0! 잘 먹었습니다 (+35% 팁)";
+                    ratingCol = new Color(0.28f, 0.96f, 0.84f, 1f);
+                }
+                else
+                {
+                    tipMult = 1.0d;
+                    ratingMsg = "★★☆☆☆ 2.0... 조금 식었어요";
+                    ratingCol = new Color(0.85f, 0.72f, 0.56f, 1f);
+                }
+
+                double totalFee = System.Math.Round(_activeOrder.FeeReward * tipMult);
+                GameManager.Instance?.AddDirectMoney(totalFee);
+                GameManager.Instance?.PushToast($"{ratingMsg}  +{NumberFormatter.FormatMoney(totalFee)}", ratingCol);
                 FloatingTextManager.Instance?.ShowCustomText(
                     PlayerCourierController.Instance != null
-                        ? PlayerCourierController.Instance.PlayerPosition + Vector3.up * 2.2f
+                        ? PlayerCourierController.Instance.PlayerPosition + Vector3.up * 2.3f
                         : Vector3.up * 2f,
-                    $"배달 완료! 배달료 +{NumberFormatter.FormatMoney(fee)}",
-                    new Color(0.24f, 0.96f, 0.86f, 1f),
+                    $"{ratingMsg}\n+{NumberFormatter.FormatMoney(totalFee)}",
+                    ratingCol,
                     1.32f);
                 _activeOrder = null;
                 _activeOrderPickedUp = false;
-                _nextOfferDelay = 2.2f;
+                _foodTemp = 100f;
+                _nextOfferDelay = 1.8f;
             }
 
             RegisterMissionDelivery();
@@ -237,6 +290,13 @@ namespace OneSecondDelivery.Interaction
             {
                 GameManager.Instance.PushToast("⏰ 배민 미션 시간 종료! 새 미션이 시작됩니다.", new Color(1f, 0.62f, 0.28f, 1f));
                 ResetMission(_missionTier);
+            }
+
+            // 진행 중 음식 온도 실시간 냉각 (긴급 VIP 콜은 더 빠르게 식음!)
+            if (_activeOrder != null && _activeOrderPickedUp)
+            {
+                float coolRate = _activeOrder.IsUrgentVip ? 4.4f : 2.6f;
+                _foodTemp = Mathf.Max(5f, _foodTemp - coolRate * dt);
             }
 
             // 신규 배차 콜 생성 & 카운트다운
@@ -322,10 +382,11 @@ namespace OneSecondDelivery.Interaction
             float distToDest = Vector3.Distance(shop.RoadAnchorPosition, dest.RoadAnchorPosition);
             int meters = Mathf.Clamp(Mathf.RoundToInt((distToShop + distToDest) * 12f), 140, 1850);
 
+            bool isUrgent = Random.value < 0.38f;
             double baseReward = GameManager.Instance.GetPhaseBaseReward(GamePhase.Neighborhood);
-            double distBonus = (meters / 100d) * (baseReward * 0.45d);
+            double distBonus = (meters / 100d) * (baseReward * 0.55d);
             bool isRush = FeverAndRushManager.Instance != null && FeverAndRushManager.Instance.IsRushActive;
-            double fee = System.Math.Round((baseReward * 2.4d + distBonus) * (isRush ? 1.4d : 1.0d));
+            double fee = System.Math.Round((baseReward * 2.8d + distBonus) * (isRush ? 1.4d : 1.0d) * (isUrgent ? 2.2d : 1.0d));
 
             _pendingOffer = new DispatchOffer
             {
@@ -335,7 +396,8 @@ namespace OneSecondDelivery.Interaction
                 DistanceMeters = meters,
                 FeeReward = fee,
                 OfferDuration = 14f,
-                OfferTimeRemaining = 14f
+                OfferTimeRemaining = 14f,
+                IsUrgentVip = isUrgent
             };
 
             ProceduralAudioManager.Instance?.PlayBicycleBell();
@@ -392,7 +454,9 @@ namespace OneSecondDelivery.Interaction
             }
             if (showOffer)
             {
-                _offerFeeText.text = $"배달료 {NumberFormatter.FormatMoney(_pendingOffer.FeeReward)}";
+                string vipTag = _pendingOffer.IsUrgentVip ? " [긴급 VIP x2.2!]" : "";
+                _offerFeeText.text = $"배달료 {NumberFormatter.FormatMoney(_pendingOffer.FeeReward)}{vipTag}";
+                _offerFeeText.color = _pendingOffer.IsUrgentVip ? new Color(1f, 0.52f, 0.22f, 1f) : new Color(1f, 0.88f, 0.24f, 1f);
                 _offerShopText.text = $"픽업: {_pendingOffer.Shop.DisplayName}";
                 _offerAddrText.text = $"전달: {_pendingOffer.CustomerAddress}";
                 _offerDistText.text = $"예상 거리 약 {_pendingOffer.DistanceMeters}m";
@@ -408,9 +472,16 @@ namespace OneSecondDelivery.Interaction
             if (showActive && _activeBannerText != null)
             {
                 string step = _activeOrderPickedUp
-                    ? $"[전달 중] {_activeOrder.CustomerAddress}"
+                    ? $"[전달 중 · 온도 {Mathf.RoundToInt(_foodTemp)}°C] {_activeOrder.CustomerAddress}"
                     : $"[픽업 이동] {_activeOrder.Shop.DisplayName} → {_activeOrder.CustomerAddress}";
                 _activeBannerText.text = $"{step}  |  {NumberFormatter.FormatMoney(_activeOrder.FeeReward)}";
+                if (_tempBarFill != null)
+                {
+                    _tempBarFill.fillAmount = _activeOrderPickedUp ? Mathf.Clamp01(_foodTemp / 100f) : 1f;
+                    _tempBarFill.color = _foodTemp >= 72f
+                        ? new Color(1f, 0.64f, 0.16f, 1f)
+                        : (_foodTemp >= 42f ? new Color(0.24f, 0.90f, 0.80f, 1f) : new Color(0.45f, 0.68f, 0.96f, 1f));
+                }
             }
         }
 
@@ -438,7 +509,7 @@ namespace OneSecondDelivery.Interaction
             mr.anchorMin = new Vector2(0f, 1f);
             mr.anchorMax = new Vector2(0f, 1f);
             mr.pivot = new Vector2(0f, 1f);
-            mr.anchoredPosition = new Vector2(22f, -196f);
+            mr.anchoredPosition = new Vector2(22f, -148f);
             mr.sizeDelta = new Vector2(470f, 76f);
 
             _missionTitleText = UIStyleKit.CreateText("MissionTitle", _missionCard.transform, 15, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
@@ -595,10 +666,35 @@ namespace OneSecondDelivery.Interaction
             abr.anchorMin = new Vector2(0.5f, 0f);
             abr.anchorMax = new Vector2(0.5f, 0f);
             abr.pivot = new Vector2(0.5f, 0f);
-            abr.anchoredPosition = new Vector2(0f, 160f);
-            abr.sizeDelta = new Vector2(760f, 40f);
-            _activeBannerText = UIStyleKit.CreateText("ActiveOrderTxt", _activeBanner.transform, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-            UIStyleKit.StretchFull(_activeBannerText.GetComponent<RectTransform>());
+            abr.anchoredPosition = new Vector2(0f, 158f);
+            abr.sizeDelta = new Vector2(780f, 52f);
+            _activeBannerText = UIStyleKit.CreateText("ActiveOrderTxt", _activeBanner.transform, 15, FontStyle.Bold, Color.white, TextAnchor.UpperCenter);
+            var abtr = _activeBannerText.GetComponent<RectTransform>();
+            abtr.anchorMin = new Vector2(0f, 0.34f);
+            abtr.anchorMax = new Vector2(1f, 0.94f);
+            abtr.offsetMin = new Vector2(14f, 0f);
+            abtr.offsetMax = new Vector2(-14f, 0f);
+
+            var tempBg = new GameObject("TempBarBg");
+            tempBg.transform.SetParent(_activeBanner.transform, false);
+            var tempBgImg = tempBg.AddComponent<Image>();
+            tempBgImg.sprite = _roundedSprite;
+            tempBgImg.type = Image.Type.Sliced;
+            tempBgImg.color = new Color(0.08f, 0.14f, 0.18f, 1f);
+            var tgr = tempBg.GetComponent<RectTransform>();
+            tgr.anchorMin = new Vector2(0.04f, 0.12f);
+            tgr.anchorMax = new Vector2(0.96f, 0.30f);
+            tgr.offsetMin = Vector2.zero;
+            tgr.offsetMax = Vector2.zero;
+
+            var tempFillGo = new GameObject("TempBarFill");
+            tempFillGo.transform.SetParent(tempBg.transform, false);
+            _tempBarFill = tempFillGo.AddComponent<Image>();
+            _tempBarFill.sprite = ProceduralVisuals.CreateRoundedSprite(64, 32, 8);
+            _tempBarFill.type = Image.Type.Filled;
+            _tempBarFill.fillMethod = Image.FillMethod.Horizontal;
+            _tempBarFill.color = new Color(1f, 0.64f, 0.16f, 1f);
+            UIStyleKit.StretchFull(tempFillGo.GetComponent<RectTransform>());
             _activeBanner.SetActive(false);
 
             // 4) 네이버 지도 스타일 실시간 미니맵 (좌측 중하단)

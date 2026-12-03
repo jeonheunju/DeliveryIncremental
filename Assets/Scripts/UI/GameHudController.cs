@@ -857,7 +857,8 @@ namespace OneSecondDelivery.UI
             tr.anchorMin = Vector2.zero;
             tr.anchorMax = Vector2.one;
             tr.offsetMin = new Vector2(44f, 2f);
-            tr.offsetMax = new Vector2(-12f, -2f);
+            // Phase 1에서는 배민 미션 카드·미니맵과 겹치지 않도록 구형 온보딩 칩을 숨긴다
+            _onboardingCard.SetActive(false);
         }
 
         private void BuildTopCenterMilestone(Transform parent)
